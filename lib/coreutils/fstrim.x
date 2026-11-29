@@ -17,7 +17,7 @@
 
 (import coreutils/cli cu-opts cu-usage)
 (import coreutils/inet inet-set! inet-zeros)
-(import coreutils/inetd in-call)
+(import coreutils/fsioctl cu-fitrim cu-fs-ioctl)
 (import coreutils/prims cu-err-label cu-ptr-ref cu-str->ptr file-close file-err-text
   file-open-err file-write libc-strerror string-append)
 (import coreutils/xatonum cu-ull->str cu-xatoull-kmg)
@@ -26,11 +26,6 @@
   (fn (_ msg)
     (do (file-write 2 (%str-concat (list "fstrim: " msg "\n")))
         (Err raise (lit fstrim) msg ()))))
-
-; _IOWR('X', 121, struct fstrim_range), <linux/fs.h>
-(def %ft-fitrim 0xC0185879)
-; ENOTTY, 25 on Darwin and Linux alike (x/type/err.x)
-(def %ft-enotty 25)
 
 ; the option's value under its letter or its long name, read as
 ; xatoull_sfx reads it, or DEFAULT where neither is given
@@ -41,13 +36,6 @@
       (let ((n (cu-xatoull-kmg s)))
         (if (Err err? n) (%ft-die (Err text n)) n)))))
 
-; FITRIM on FD over RANGE: 0, or the errno it failed with
-(def %ft-trim
-  (fn (_ fd range)
-    (if os-darwin? %ft-enotty
-      (let ((r (in-call ((syscall-door (lit ioctl)) fd %ft-fitrim range))))
-        (if (< r 0) (Err errno-of r) 0)))))
-
 (def %ft-run
   (fn (_ o mp)
     (def range (inet-zeros 24))
@@ -57,7 +45,7 @@
     (def fd (File open mp (list (lit rdonly) (lit nonblock))))
     (when (< fd 0)
       (%ft-die (%str-concat (list "can't open '" mp "': " (file-err-text (file-open-err fd mp))))))
-    (def e (%ft-trim fd range))
+    (def e (cu-fs-ioctl fd cu-fitrim range))
     (file-close fd)
     (when (not (= e 0)) (%ft-die (string-append "FITRIM: " (libc-strerror e))))
     (when (if (Opts on? o "-v") #t (Opts on? o "--verbose"))

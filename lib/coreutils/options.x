@@ -1847,6 +1847,12 @@
           (list
             (Opts arg "-o" "OFS" "Offset of range")
             (Opts arg "-l" "LEN" "Length of range")))))
+    ; no letters: getopt_long's --freeze and --unfreeze alone
+    (pair "fsfreeze"
+      (list
+        (Opts declare "fsfreeze" "--[un]freeze MOUNTPOINT" "Flush and halt writes to MOUNTPOINT"
+          (%cu-hidden-flags (list "--freeze" "--unfreeze")))
+        (lit prefixes-anywhere)))
     ; getopt_long's --offset --length --minimum --verbose, each the letter's
     (pair "fstrim"
       (list
