@@ -14,11 +14,13 @@ two answers when they differ.
 (do (def ft-q (fn (_ w) (string-append "'" (Str8 replace "'" "'\\''" w) "'")))
     (def ft-sh (fn (_ cmd) (proc-run (list "/bin/sh" "-c" cmd))))
     (def ft-bb "/usr/local/bin/busybox-extra")
-    ; a fresh 8 MB ext2 at /tmp/ft-mnt: 0 once it is mounted
+    ; a fresh 8 MB ext2 at /tmp/ft-mnt: 0 once it is mounted.  A loop
+    ; device the VM made after the container started has no node in the
+    ; container's /dev; it is made, block major 7 (the kernel's devices.txt)
     (def ft-fresh! (fn (_)
       (ft-sh (%str-concat (list "(umount /tmp/ft-mnt 2>/dev/null; for d in $(" ft-bb " losetup -a 2>/dev/null | grep /tmp/ft-img | cut -d: -f1); do " ft-bb " losetup -d $d; done; "
                                 "rm -f /tmp/ft-img && mkdir -p /tmp/ft-mnt && dd if=/dev/zero of=/tmp/ft-img bs=1M count=8 2>/dev/null && "
-                                "dev=$(" ft-bb " losetup -f) && " ft-bb " losetup $dev /tmp/ft-img && " ft-bb " mke2fs -q $dev >/dev/null && mount $dev /tmp/ft-mnt) > /tmp/ft-log 2>&1")))))
+                                "dev=$(" ft-bb " losetup -f) && { [ -b $dev ] || mknod $dev b 7 ${dev#/dev/loop}; } && " ft-bb " losetup $dev /tmp/ft-img && " ft-bb " mke2fs -q $dev >/dev/null && mount $dev /tmp/ft-mnt) > /tmp/ft-log 2>&1")))))
     (def ft-gone! (fn (_)
       (ft-sh (%str-concat (list "umount /tmp/ft-mnt 2>/dev/null; for d in $(" ft-bb " losetup -a 2>/dev/null | grep /tmp/ft-img | cut -d: -f1); do " ft-bb " losetup -d $d; done; rm -f /tmp/ft-img")))))
     (def ft-x (fn (_ argv)
@@ -35,10 +37,17 @@ two answers when they differ.
           (%str-concat (list (file-read-all "/tmp/ft-bo") "stderr:\n" (file-read-all "/tmp/ft-be")
                              "status " (file-read-all "/tmp/ft-bs"))))))
     ; ARGV on each side, each after a fresh file system where FRESH
+    ; a side whose file system did not mount runs nothing, and the case
+    ; says so rather than matching an unmounted directory on both sides
+    (def ft-side (fn (_ fresh run argv)
+      (if (if fresh (not (= (ft-fresh!) 0)) #f) "no loop file system\n" (run argv))))
     (def ft-case (fn (_ fresh argv)
-      (do (when fresh (ft-fresh!)) (def a (ft-x argv))
-          (when fresh (ft-fresh!)) (def b (ft-b argv))
-          (display (if (string=? a b) "same\n" (%str-concat (list "ours:\n" a "busybox:\n" b)))))))
+      (do (def a (ft-side fresh ft-x argv))
+          (def b (ft-side fresh ft-b argv))
+          (display (match
+                     ((string=? a "no loop file system\n") a)
+                     ((string=? a b) "same\n")
+                     (#t (%str-concat (list "ours:\n" a "busybox:\n" b))))))))
     (display (if (= (ft-fresh!) 0) "made" (string-append "no loop file system: " (Str8 replace "\n" " | " (file-read-all "/tmp/ft-log")))))
     ())
 ```

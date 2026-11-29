@@ -67,6 +67,7 @@ line:
     flock
     fold
     free
+    fsfreeze
     fstrim
     fsync
     ftpd
@@ -400,6 +401,7 @@ The applets tested there so far:
 - `dmesg`
 - `ether-wake`
 - `fallocate`
+- `fsfreeze`
 - `fstrim`
 - `ifconfig`
 - `ifplugd`
@@ -478,6 +480,8 @@ The applets tested there so far:
     lib/coreutils/fs.x           cat cp mv rm mkdir rmdir ln
     lib/coreutils/fs2.x          touch pwd install mktemp cmp
     lib/coreutils/fs3.x          stat du dd truncate unlink shred timeout usleep tty nohup
+    lib/coreutils/fsfreeze.x     fsfreeze: FIFREEZE or FITHAW on MOUNTPOINT, --freeze or --unfreeze
+    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim and fsfreeze make, through the ioctl syscall
     lib/coreutils/fstrim.x       fstrim: FITRIM on MOUNTPOINT over -o -l -m, the bytes discarded under -v
     lib/coreutils/ftp.x          ftpget, ftpput and wget's ftp:// urls: busybox's FTP over a passive data connection
     lib/coreutils/ftpd.x         ftpd: busybox's FTP server, one connection on stdin, PASV, EPSV or PORT
