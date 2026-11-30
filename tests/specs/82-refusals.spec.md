@@ -3818,6 +3818,118 @@ Decompress FILEs (or stdin)
 status 1
 ```
 
+### unxz -~
+
+```cu
+(run (list "unxz" "-~") "")
+```
+---
+```output
+stderr:
+unxz: unrecognized option: ~
+Usage: unxz [-cfk] [FILE]...
+
+Decompress FILEs (or stdin)
+
+	-c	Write to stdout
+	-f	Force
+	-k	Keep input files
+	-t	Test integrity
+status 1
+```
+
+### unxz --nope
+
+```cu
+(run (list "unxz" "--nope") "")
+```
+---
+```output
+stderr:
+unxz: unrecognized option: nope
+Usage: unxz [-cfk] [FILE]...
+
+Decompress FILEs (or stdin)
+
+	-c	Write to stdout
+	-f	Force
+	-k	Keep input files
+	-t	Test integrity
+status 1
+```
+
+### xzcat -~
+
+```cu
+(run (list "xzcat" "-~") "")
+```
+---
+```output
+stderr:
+xzcat: unrecognized option: ~
+Usage: xzcat [FILE]...
+
+Decompress to stdout
+status 1
+```
+
+### xzcat --nope
+
+```cu
+(run (list "xzcat" "--nope") "")
+```
+---
+```output
+stderr:
+xzcat: unrecognized option: nope
+Usage: xzcat [FILE]...
+
+Decompress to stdout
+status 1
+```
+
+### xz -~
+
+```cu
+(run (list "xz" "-~") "")
+```
+---
+```output
+stderr:
+xz: unrecognized option: ~
+Usage: xz -d [-cfk] [FILE]...
+
+Decompress FILEs (or stdin)
+
+	-d	Decompress
+	-c	Write to stdout
+	-f	Force
+	-k	Keep input files
+	-t	Test integrity
+status 1
+```
+
+### xz --nope
+
+```cu
+(run (list "xz" "--nope") "")
+```
+---
+```output
+stderr:
+xz: unrecognized option: nope
+Usage: xz -d [-cfk] [FILE]...
+
+Decompress FILEs (or stdin)
+
+	-d	Decompress
+	-c	Write to stdout
+	-f	Force
+	-k	Keep input files
+	-t	Test integrity
+status 1
+```
+
 ### bzcat -~
 
 ```cu

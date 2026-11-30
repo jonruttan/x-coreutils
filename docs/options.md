@@ -236,6 +236,7 @@ the work.  Applet parity is the other axis: see the README.
 | `unlink` |  |  |  | - |
 | `unlzma` | -c -f -k -t | -c -f -k -v -q -d -t |  | 100% |
 | `unshare` | -m -u -i -n -p -U -f -r --mount --uts --ipc --net --pid --user --mount-proc --propagation --setgroups | -m -u -i -n -p -U -f -r --mount --uts --ipc --net --pid --user --fork --map-root-user --mount-proc --propagation --setgroups |  | 100% |
+| `unxz` | -c -f -k -t | -c -f -k -v -q -d -t |  | 100% |
 | `unzip` | -l -n -o -j -p -t -q -K -x -d | -l -n -o -j -p -t -q -K -x -v -d |  | 100% |
 | `uptime` | -s | -s |  | 100% |
 | `users` |  |  |  | - |
@@ -256,6 +257,8 @@ the work.  Applet parity is the other axis: see the README.
 | `whois` | -i -h -p | -i -h -p |  | 100% |
 | `xargs` | -0 -a -E -I -n -p -r -s -t -x | -0 -r -t -x -a -E -I -n -s | -p | 90% |
 | `xxd` | -l -s -a -p -i -r -g -c -o | -ps -i -r -a -p -g -c -l -s -o |  | 100% |
+| `xz` | -d -c -f -k -t | -d -c -f -k -v -q -t |  | 100% |
+| `xzcat` |  | -c -f -k -v -q -d -t |  | - |
 | `yes` |  |  |  | - |
 | `zcat` |  | -c -f -k -v -q -d -t -n --stdout --to-stdout --force --test --no-name |  | - |
 | `zcip` | -f -q -r -l -v | -f -q -v -r -l |  | 100% |
