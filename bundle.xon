@@ -109,7 +109,10 @@
 ; busybox's unpack_Z_stream does (x-lang#1539), which the uncompress applet
 ; runs on (lib/coreutils/gzip.x).
 ;
+; v0.68.0: a state image of a library that read a float from text as it
+; loaded is written again (x-lang#1555); v0.67.0 refused the spec harness's.
+;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
-(requires-release "v0.67.0")
+(requires-release "v0.68.0")
 
 (entry run)
