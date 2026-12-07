@@ -90,6 +90,7 @@
     (list "fold" (%letters "bsw"))
     (list "free" (%letters "bkmgh"))
     (list "fallocate" (%letters "lo"))
+    (list "fsfreeze" (list "--freeze" "--unfreeze"))
     (list "fstrim" (list "-o" "-l" "-m" "-v" "--offset" "--length" "--minimum" "--verbose"))
     (list "fsync" (%letters "d"))
     (list "fuser" (%letters "mks64"))
