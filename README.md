@@ -26,6 +26,7 @@ line:
     bzip2
     cal
     cat
+    chattr
     chgrp
     chmod
     chown
@@ -397,6 +398,7 @@ The applets tested there so far:
 - `arp`
 - `arping`
 - `brctl`
+- `chattr`
 - `chrt`
 - `dhcprelay`
 - `dmesg`
@@ -456,6 +458,7 @@ The applets tested there so far:
     lib/coreutils/bcnum.x        bc's numbers and their printing, which bc and dc share
     lib/coreutils/brctl.x        brctl: bridges made and joined through the SIOCBR ioctls, set and shown through /sys/class/net
     lib/coreutils/cal.x          cal: a month or a year, Julian to 1752
+    lib/coreutils/chattr.x       chattr: a file's ext2 attributes removed, added or set, its version and project ID
     lib/coreutils/chrt.x         chrt: a process's scheduling policy and priority, shown and set through the kernel's calls
     lib/coreutils/cli.x          the option parse, cu-run, cu-main
     lib/coreutils/cpio.x         cpio: newc archives listed, extracted, made and copied through
@@ -482,7 +485,7 @@ The applets tested there so far:
     lib/coreutils/fs2.x          touch pwd install mktemp cmp
     lib/coreutils/fs3.x          stat du dd truncate unlink shred timeout usleep tty nohup
     lib/coreutils/fsfreeze.x     fsfreeze: FIFREEZE or FITHAW on MOUNTPOINT, --freeze or --unfreeze
-    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim and fsfreeze make, through the ioctl syscall
+    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim, fsfreeze and chattr make, through the ioctl syscall
     lib/coreutils/fstrim.x       fstrim: FITRIM on MOUNTPOINT over -o -l -m, the bytes discarded under -v
     lib/coreutils/ftp.x          ftpget, ftpput and wget's ftp:// urls: busybox's FTP over a passive data connection
     lib/coreutils/ftpd.x         ftpd: busybox's FTP server, one connection on stdin, PASV, EPSV or PORT
@@ -592,7 +595,7 @@ The applets tested there so far:
     lib/coreutils/walk.x         the directory walk the recursive applets share
     lib/coreutils/watch.x        watch: a command run every period under a header, through sh -c or exec
     lib/coreutils/who.x          id whoami logname groups uname arch nproc nice chroot, who w users
-    lib/coreutils/xatonum.x      xatoull_sfx with kmg_i_suffixes: a count as libbb reads it, kept as a u64's bits
+    lib/coreutils/xatonum.x      xatoull_sfx with kmg_i_suffixes and xatou: a count as libbb reads it, kept as a u64's bits
     lib/coreutils/zcip.x         zcip: a ZeroConf link-local address probed and announced over ARP, then defended
     tests/                       markdown specs + the platform's runner, vendored nowhere
     tests/root.x                 every module's exports bound in the root, where the specs read them
