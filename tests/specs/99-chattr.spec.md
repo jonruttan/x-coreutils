@@ -10,7 +10,7 @@ are compared with busybox's own in the Linux leg.
 ### a run of an applet, what it writes and its status, whole or its first lines
 
 ```cu
-(do (def ch-f (fn (_ n) (string-append "/tmp/x-cu-ch." n)))
+(do (def ch-f (fn (_ n) (string-append "/tmp/x-cu-chattr." n)))
     (def ch-run (fn (_ argv)
       (do (sys-dup2 1 9) (sys-dup2 2 8)
           (let ((oo (file-open-write (ch-f "out"))) (ee (file-open-write (ch-f "err"))))
@@ -32,7 +32,7 @@ are compared with busybox's own in the Linux leg.
         (do (display (%str-concat (list "out [" (ch-line (first r)) "]\nerr [" (ch-line (first (rest r))) "]"
                                         "\nstatus " (cu-int->str (first (rest (rest r)))) "\n")))
             ()))))
-    (proc-run (list "/bin/sh" "-c" "rm -rf /tmp/x-cu-ch.f /tmp/x-cu-ch.l /tmp/x-cu-ch.d && : > /tmp/x-cu-ch.f && ln -s /tmp/x-cu-ch.f /tmp/x-cu-ch.l && mkdir /tmp/x-cu-ch.d && : > /tmp/x-cu-ch.d/f"))
+    (proc-run (list "/bin/sh" "-c" "rm -rf /tmp/x-cu-chattr.f /tmp/x-cu-chattr.l /tmp/x-cu-chattr.d && : > /tmp/x-cu-chattr.f && ln -s /tmp/x-cu-chattr.f /tmp/x-cu-chattr.l && mkdir /tmp/x-cu-chattr.d && : > /tmp/x-cu-chattr.d/f"))
     (display "made")
     ())
 ```
@@ -86,9 +86,9 @@ status 1
 
 ```cu
 (do (ch-brief (list "chattr" "-R"))
-    (ch-brief (list "chattr" "+Z" "/tmp/x-cu-ch.f"))
-    (ch-brief (list "chattr" "+s" "/tmp/x-cu-ch.f"))
-    (ch-brief (list "chattr" "--" "/tmp/x-cu-ch.f"))
+    (ch-brief (list "chattr" "+Z" "/tmp/x-cu-chattr.f"))
+    (ch-brief (list "chattr" "+s" "/tmp/x-cu-chattr.f"))
+    (ch-brief (list "chattr" "--" "/tmp/x-cu-chattr.f"))
     (ch-brief (list "chattr" "=a" "-v")))
 ```
 ---
@@ -125,12 +125,12 @@ status 0
 ### = with + or -, a flag both set and unset, nothing to do, and numbers xatou will not read
 
 ```cu
-(do (ch-show (list "chattr" "=a" "+i" "/tmp/x-cu-ch.f"))
-    (ch-show (list "chattr" "+a" "-a" "/tmp/x-cu-ch.f"))
-    (ch-show (list "chattr" "-R" "/tmp/x-cu-ch.f"))
-    (ch-show (list "chattr" "-v" "x" "/tmp/x-cu-ch.f"))
-    (ch-show (list "chattr" "-v" "+1" "/tmp/x-cu-ch.f"))
-    (ch-show (list "chattr" "-p" "4294967296" "/tmp/x-cu-ch.f")))
+(do (ch-show (list "chattr" "=a" "+i" "/tmp/x-cu-chattr.f"))
+    (ch-show (list "chattr" "+a" "-a" "/tmp/x-cu-chattr.f"))
+    (ch-show (list "chattr" "-R" "/tmp/x-cu-chattr.f"))
+    (ch-show (list "chattr" "-v" "x" "/tmp/x-cu-chattr.f"))
+    (ch-show (list "chattr" "-v" "+1" "/tmp/x-cu-chattr.f"))
+    (ch-show (list "chattr" "-p" "4294967296" "/tmp/x-cu-chattr.f")))
 ```
 ---
 ```output
@@ -160,8 +160,8 @@ status 1
 
 ```cu
 (do (ch-show (list "chattr" "+a" "/nonexistent"))
-    (ch-show (list "chattr" "+a" "/tmp/x-cu-ch.f"))
-    (ch-show (list "chattr" "=a" "/tmp/x-cu-ch.f")))
+    (ch-show (list "chattr" "+a" "/tmp/x-cu-chattr.f"))
+    (ch-show (list "chattr" "=a" "/tmp/x-cu-chattr.f")))
 ```
 ---
 ```output
@@ -169,48 +169,48 @@ stderr:
 chattr: can't stat '/nonexistent': No such file or directory
 status 0
 stderr:
-chattr: getting flags on /tmp/x-cu-ch.f: Inappropriate ioctl for device
+chattr: getting flags on /tmp/x-cu-chattr.f: Inappropriate ioctl for device
 status 0
 stderr:
-chattr: setting flags on /tmp/x-cu-ch.f: Inappropriate ioctl for device
+chattr: setting flags on /tmp/x-cu-chattr.f: Inappropriate ioctl for device
 status 0
 ```
 
 ### a version and a project ID, the largest number xatou reads, by clustered options
 
 ```cu
-(ch-show (list "chattr" "-Vfv" "4294967295" "-p" "0" "/tmp/x-cu-ch.f"))
+(ch-show (list "chattr" "-Vfv" "4294967295" "-p" "0" "/tmp/x-cu-chattr.f"))
 ```
 ---
 ```output
 stderr:
-chattr: setting version on /tmp/x-cu-ch.f: Inappropriate ioctl for device
-chattr: getting project ID on /tmp/x-cu-ch.f: Inappropriate ioctl for device
-chattr: getting flags on /tmp/x-cu-ch.f: Inappropriate ioctl for device
+chattr: setting version on /tmp/x-cu-chattr.f: Inappropriate ioctl for device
+chattr: getting project ID on /tmp/x-cu-chattr.f: Inappropriate ioctl for device
+chattr: getting flags on /tmp/x-cu-chattr.f: Inappropriate ioctl for device
 status 0
 ```
 
 ### a symbolic link is not followed, and -R goes into a directory
 
 ```cu
-(do (ch-show (list "chattr" "+a" "/tmp/x-cu-ch.l"))
-    (ch-show (list "chattr" "-R" "+a" "/tmp/x-cu-ch.d/")))
+(do (ch-show (list "chattr" "+a" "/tmp/x-cu-chattr.l"))
+    (ch-show (list "chattr" "-R" "+a" "/tmp/x-cu-chattr.d/")))
 ```
 ---
 ```output
 stderr:
-chattr: can't open '/tmp/x-cu-ch.l': Too many levels of symbolic links
+chattr: can't open '/tmp/x-cu-chattr.l': Too many levels of symbolic links
 status 0
 stderr:
-chattr: getting flags on /tmp/x-cu-ch.d/: Inappropriate ioctl for device
-chattr: getting flags on /tmp/x-cu-ch.d/f: Inappropriate ioctl for device
+chattr: getting flags on /tmp/x-cu-chattr.d/: Inappropriate ioctl for device
+chattr: getting flags on /tmp/x-cu-chattr.d/f: Inappropriate ioctl for device
 status 0
 ```
 
 ## the clean-up
 
 ```cu
-(do (proc-run (list "/bin/sh" "-c" "rm -rf /tmp/x-cu-ch.f /tmp/x-cu-ch.l /tmp/x-cu-ch.d /tmp/x-cu-ch.out /tmp/x-cu-ch.err"))
+(do (proc-run (list "/bin/sh" "-c" "rm -rf /tmp/x-cu-chattr.f /tmp/x-cu-chattr.l /tmp/x-cu-chattr.d /tmp/x-cu-chattr.out /tmp/x-cu-chattr.err"))
     (display "gone")
     ())
 ```
