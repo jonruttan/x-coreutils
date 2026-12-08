@@ -8,7 +8,7 @@
 ;
 ; libbb/xatonum_template.c's xstrtoull_range_sfx at base 10, 0..ULLONG_MAX,
 ; with libbb/xatonum.c's kmg_i_suffixes: what xatoull_sfx(s, kmg_i_suffixes)
-; answers.  The count is kept as the bits of an unsigned long long in a
+; answers; and xatou, the same over unsigned int with no suffixes.  The count is kept as the bits of an unsigned long long in a
 ; 64-bit word, so a value past 2^63-1 is the negative number C reads in
 ; an off_t.
 
@@ -38,6 +38,21 @@
 
 (def %xn-digit? (fn (_ c) (if (>= c 48) (<= c 57) #f)))
 
+; where the digits S starts with end
+(def %xn-digits-end
+  (fn (_ s)
+    (def n (byte-len s))
+    (let go ((i 0)) (if (if (< i n) (%xn-digit? (byte-at s i)) #f) (go (+ i 1)) i))))
+
+; the count S's first END bytes spell
+(def %xn-digits-value
+  (fn (_ s end)
+    (let go ((i 0) (acc 0))
+      (if (< i end) (go (+ i 1) (+ (* acc 10) (- (byte-at s i) 48))) acc))))
+
+(def %xn-invalid
+  (fn (_ s) (Err make (lit number) (%str-concat (list "invalid number '" s "'")) ())))
+
 ; S's count, as a 64-bit word's bits, or the Err libbb would die with: no
 ; sign, no leading space and at least one digit, then a suffix or nothing.
 ; strtoull's overflow is an invalid number; a suffix that carries the count
@@ -45,17 +60,29 @@
 (def cu-xatoull-kmg
   (fn (_ s)
     (def n (byte-len s))
-    (def end (let go ((i 0)) (if (if (< i n) (%xn-digit? (byte-at s i)) #f) (go (+ i 1)) i)))
-    (def v (let go ((i 0) (acc 0))
-             (if (< i end) (go (+ i 1) (+ (* acc 10) (- (byte-at s i) 48))) acc)))
+    (def end (%xn-digits-end s))
+    (def v (%xn-digits-value s end))
     (def scale (%xn-scale (substring s end n)))
     (match
       ((if (= end 0) #t (if (> v %xn-ullong-max) #t (null? scale)))
-        (Err make (lit number) (%str-concat (list "invalid number '" s "'")) ()))
+        (%xn-invalid s))
       ((> (* v scale) %xn-ullong-max)
         (Err make (lit number)
           (%str-concat (list "number " s " is not in 0.." (cu-int->str %xn-ullong-max) " range")) ()))
       (#t (cu-ull-bits (* v scale))))))
+
+(def %xn-uint-max (- (* 0x10000 0x10000) 1))
+
+; S's count as xatou reads it, or the Err libbb would die with: digits and
+; nothing more, no sign and no leading space.  Past UINT_MAX is strtoul's
+; ERANGE, an invalid number, as the range xatou checks is the whole type.
+(def cu-xatou
+  (fn (_ s)
+    (def end (%xn-digits-end s))
+    (def v (%xn-digits-value s end))
+    (if (if (= end 0) #t (if (< end (byte-len s)) #t (> v %xn-uint-max)))
+      (%xn-invalid s)
+      v)))
 
 ; the 64-bit word holding unsigned V
 (def cu-ull-bits (fn (_ v) (if (> v %xn-llong-max) (- v %xn-two64) v)))

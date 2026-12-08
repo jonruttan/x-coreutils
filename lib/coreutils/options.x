@@ -691,6 +691,42 @@
             (Opts text "\\( and \\) or null; if \\( and \\) are not used, they return the number")
             (Opts text "of characters matched or 0.")))
         (lit none)))
+    ; read by hand, not by getopt: every word before FILE is the applet's
+    (pair "chattr"
+      (list
+        (Opts declare "chattr" "[-R] [-v VERSION] [-p PROJID] [-+=AacDdijsStTu] FILE..."
+          "Change ext2 file attributes"
+          (append
+            (list
+              (Opts text "\t-R\tRecurse")
+              (Opts text "\t-v NUM\tSet version/generation number")
+              (Opts text "\t-p NUM\tSet project number")
+              (Opts text "Modifiers:")
+              (Opts text "\t-,+,=\tRemove/add/set attributes")
+              (Opts text "Attributes:")
+              (Opts text "\tA\tNo atime")
+              (Opts text "\ta\tAppend only")
+              (Opts text "\tC\tNo copy-on-write")
+              (Opts text "\tc\tCompressed")
+              (Opts text "\tD\tSynchronous dir updates")
+              (Opts text "\td\tDon't backup with dump")
+              (Opts text "\tE\tEncrypted")
+              (Opts text "\te\tFile uses extents")
+              (Opts text "\tF\tCase-insensitive dir")
+              (Opts text "\tI\tIndexed dir")
+              (Opts text "\ti\tImmutable")
+              (Opts text "\tj\tWrite data to journal first")
+              (Opts text "\tN\tFile is stored in inode")
+              (Opts text "\tP\tHierarchical project ID dir")
+              (Opts text "\tS\tSynchronous file updates")
+              (Opts text "\ts\tZero storage when deleted")
+              (Opts text "\tT\tTop of dir hierarchy")
+              (Opts text "\tt\tDon't tail-merge with other files")
+              (Opts text "\tu\tAllow undelete")
+              (Opts text "\tV\tVerity"))
+            (%cu-hidden-flags (list "-R"))
+            (%cu-hidden-args (list "-v" "-p"))))
+        (lit none)))
     (pair "chmod"
       (list
         (Opts declare "chmod" "[-Rcvf] MODE[,MODE]... FILE..."

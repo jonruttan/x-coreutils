@@ -54,6 +54,7 @@
     (list "basename" (%letters "s"))
     (list "cal" (%letters "jmy"))
     (list "cat" (%letters "nbvteA"))
+    (list "chattr" (%letters "Rvp"))
     (list "chgrp" (%letters "RhLHPcvf"))
     (list "chmod" (%letters "Rcvf"))
     (list "chown" (%letters "RhLHPcvf"))

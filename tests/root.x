@@ -25,6 +25,7 @@
 (import coreutils/brctl cu-brctl)
 (import coreutils/etherwake cu-ether-wake)
 (import coreutils/cal cal-sum cu-cal)
+(import coreutils/chattr cu-chattr)
 (import coreutils/chrt cu-chrt)
 (import coreutils/cli cu-applets! cu-dispatch cu-extra-operand cu-families
   cu-find-applet cu-last-given cu-last-valued cu-main cu-missing-file-operand
