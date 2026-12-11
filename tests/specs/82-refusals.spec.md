@@ -3818,6 +3818,42 @@ Decompress FILEs (or stdin)
 status 1
 ```
 
+### unlzop -x
+
+```cu
+(run (list "unlzop" "-x") "")
+```
+---
+```output
+stderr:
+unlzop: unrecognized option: x
+Usage: unlzop [-cfUvF] [FILE]...
+
+	-c	Write to stdout
+	-f	Force
+	-U	Delete input files
+	-t	Test integrity
+	-v	Verbose
+	-F	Don't verify checksum
+status 1
+```
+
+### lzopcat --nope
+
+```cu
+(run (list "lzopcat" "--nope") "")
+```
+---
+```output
+stderr:
+lzopcat: unrecognized option: nope
+Usage: lzopcat [-vF] [FILE]...
+
+	-v	Verbose
+	-F	Don't verify checksum
+status 1
+```
+
 ### unxz -~
 
 ```cu

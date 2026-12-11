@@ -53,6 +53,10 @@
 (def %cu-hidden-flags
   (fn (_ flags) (map (fn (_ f) (Opts hidden (Opts flag f ""))) flags)))
 
+; lzop_main's letters, cfUvqdt123456789CFk, whichever name runs it
+(def %lzop-letters
+  (list "-c" "-f" "-U" "-v" "-q" "-d" "-t" "-1" "-2" "-3" "-4" "-5" "-6" "-7" "-8" "-9" "-C" "-F" "-k"))
+
 (def %cu-hidden-args
   (fn (_ opts) (map (fn (_ o) (Opts hidden (Opts arg o "" ""))) opts)))
 
@@ -2235,6 +2239,26 @@
             (Opts text "\t-f\tOverwrite")
             (Opts hidden (Opts flag "-c" ""))
             (Opts hidden (Opts flag "-f" ""))))))
+    (pair "unlzop"
+      (list
+        (Opts declare "unlzop" "[-cfUvF] [FILE]..." ()
+          (append
+            (list
+              (Opts text "\t-c\tWrite to stdout")
+              (Opts text "\t-f\tForce")
+              (Opts text "\t-U\tDelete input files")
+              (Opts text "\t-t\tTest integrity")
+              (Opts text "\t-v\tVerbose")
+              (Opts text "\t-F\tDon't verify checksum"))
+            (%cu-hidden-flags %lzop-letters)))))
+    (pair "lzopcat"
+      (list
+        (Opts declare "lzopcat" "[-vF] [FILE]..." ()
+          (append
+            (list
+              (Opts text "\t-v\tVerbose")
+              (Opts text "\t-F\tDon't verify checksum"))
+            (%cu-hidden-flags %lzop-letters)))))
     (pair "unxz"
       (list
         (Opts declare "unxz" "[-cfk] [FILE]..."

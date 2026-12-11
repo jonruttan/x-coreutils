@@ -118,6 +118,7 @@ the work.  Applet parity is the other axis: see the README.
 | `lsof` |  |  |  | - |
 | `lzcat` |  | -c -f -k -v -q -d -t |  | - |
 | `lzma` | -d -c -f -k -t | -d -c -f -k -v -q -t |  | 100% |
+| `lzopcat` | -v -F | -c -f -U -v -q -d -t -1 -2 -3 -4 -5 -6 -7 -8 -9 -C -F -k |  | 100% |
 | `makemime` | -c -e -o -C -N -a | -c -e -o -C -N -a |  | 100% |
 | `md5sum` | -c -s -w | -c -s -w |  | 100% |
 | `mesg` |  |  |  | - |
@@ -235,6 +236,7 @@ the work.  Applet parity is the other axis: see the README.
 | `unix2dos` | -u -d | -u -d |  | 100% |
 | `unlink` |  |  |  | - |
 | `unlzma` | -c -f -k -t | -c -f -k -v -q -d -t |  | 100% |
+| `unlzop` | -c -f -U -v -t -F | -c -f -U -v -q -d -t -1 -2 -3 -4 -5 -6 -7 -8 -9 -C -F -k |  | 100% |
 | `unshare` | -m -u -i -n -p -U -f -r --mount --uts --ipc --net --pid --user --mount-proc --propagation --setgroups | -m -u -i -n -p -U -f -r --mount --uts --ipc --net --pid --user --fork --map-root-user --mount-proc --propagation --setgroups |  | 100% |
 | `unxz` | -c -f -k -t | -c -f -k -v -q -d -t |  | 100% |
 | `unzip` | -l -n -o -j -p -t -q -K -x -d | -l -n -o -j -p -t -q -K -x -v -d |  | 100% |

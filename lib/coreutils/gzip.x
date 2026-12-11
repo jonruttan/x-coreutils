@@ -38,7 +38,7 @@
 
 (import coreutils/cli cu-opts cu-usage)
 (import coreutils/prims append byte-at byte-len char->integer cu-err-label
-  cu-int->ptr cu-ptr-set! cu-stat-get cu-str->ptr cu-sweep-tick! file-close
+  cu-int->ptr cu-int->str cu-ptr-set! cu-stat-get cu-str->ptr cu-sweep-tick! file-close
   file-err-text file-open-err file-open-wronly file-set-times file-stat-full
   file-unlink file-write filter gz-word-bytes length reverse str-make-raw
   string-append string=? substring vec-build vec-ref vec-set!)
@@ -537,6 +537,41 @@
       (go))
     (%gz-write! fd (vec-ref hold 0) (vec-ref hold 1))))
 
+; SRC's lzop file decoded to FD, as lzop.c's do_lzo_decompress reads it:
+; each block written once it is decoded, its checksums verified unless
+; CHECKS is #f (-F).  Every error is busybox's die, which ends the run and
+; leaves the output.
+(def %lzo-unpack!
+  (fn (_ name src fd checks)
+    (import x/codec/unlzo)
+    (def rd (%gz-reader src))
+    (def z (Unlzo stream checks))
+    (def out (fn (_ r) (%gz-write! fd (first r) (first (rest r)))))
+    (def go
+      (fn (self)
+        (unless (Unlzo done? z)
+          (let ((p (%gz-piece rd)))
+            (if (null? p) (out (Unlzo finish z))
+              (let ((at (vec-ref rd 2)))
+                (do (vec-set! rd 2 (rest p))
+                    (out (Unlzo feed z (first p) at (- (rest p) at)))
+                    (cu-sweep-tick! 0)
+                    (self))))))))
+    (guard (e (if (eq? (cu-err-label e) (lit value))
+                (let ((kind (%lz-at (lit lzo) (e data))) (o (%lz-at (lit out) (e data))))
+                  (do (if (null? o) () (out o))
+                      (%gz-end name
+                        (match
+                          ((eq? kind (lit format)) "bad magic number")
+                          ((eq? kind (lit short)) "short read")
+                          ((eq? kind (lit header))
+                            (string-append "header_error " (cu-int->str (%lz-at (lit code) (e data)))))
+                          ((eq? kind (lit split)) "this file is a split lzop file")
+                          ((eq? kind (lit checksum)) "checksum error")
+                          (#t "corrupted data")))))
+                (error e)))
+      (go))))
+
 ; busybox's xz reader starts as though a stream had just ended (its result's
 ; first value, X_OK, is XZ_STREAM_END's 1): zero bytes are passed over, and
 ; data is taken only from a 0xfd, the magic's first byte.  Anything else, or
@@ -578,8 +613,8 @@
 ; --- the applets -------------------------------------------------------------------
 
 ; How a run goes, in a vector: the applet's name, unpacking?, -c, -f, -k, -t,
-; zcat's check of the magic, the format (gz, bz2, lzma, compress or xz), bzip2's
-; block size digit.
+; zcat's check of the magic, the format (gz, bz2, lzma, compress, lzo or xz),
+; bzip2's block size digit or whether lzop verifies checksums, and lzop's -v.
 (def %gz-name (fn (_ t) (vec-ref t 0)))
 
 (def %gz-run-guarded
@@ -679,6 +714,24 @@
         (let ((o (cu-opts "uncompress" argv)))
           (%gz-files (%gz-settings "uncompress" o (lit compress) #t #f #f 0) (Opts operands o) stdin-thunk))))))
 
+; busybox's lzop_main run as unlzop or lzopcat: bbunpack over lzop files,
+; every letter of lzop's taken.  The input is kept unless -U, and -k keeps
+; it whatever comes before; -F reads without checking the checksums.
+(def %lzo-run
+  (fn (_ name argv stdin-thunk cat)
+    (%gz-run-guarded
+      (fn (_)
+        (let ((o (cu-opts name argv)))
+          (let ((t (%gz-settings name o (lit lzo) #t cat #f (not (Opts on? o "-F")))))
+            (do (vec-set! t 4 (if (Opts on? o "-k") #t (not (Opts on? o "-U"))))
+                (vec-set! t 9 (Opts on? o "-v"))
+                (%gz-files t (Opts operands o) stdin-thunk))))))))
+
+(def cu-unlzop (fn (_ argv stdin-thunk) (%lzo-run "unlzop" argv stdin-thunk #f)))
+
+; lzop -dc
+(def cu-lzopcat (fn (_ argv stdin-thunk) (%lzo-run "lzopcat" argv stdin-thunk #t)))
+
 ; busybox's unxz_main: bbunpack over the xz streams; xzcat is unxz -c
 (def cu-unxz
   (fn (_ argv stdin-thunk)
@@ -707,10 +760,11 @@
 (def %gz-on? (fn (_ o a b) (if (Opts on? o a) #t (Opts on? o b))))
 
 ; CAT writes to standard output whatever the options; ZCAT checks the magic;
-; LEVEL is bzip2's block size digit
+; LEVEL is bzip2's block size digit, or for lzop whether checksums are
+; verified.  lzop's -v is set after.
 (def %gz-settings
   (fn (_ name o form unpack cat zcat level)
-    (vec-build 9
+    (vec-build 10
       (fn (_ i)
         (match
           ((= i 0) name) ((= i 1) unpack)
@@ -720,7 +774,8 @@
           ((= i 5) (%gz-on? o "-t" "--test"))
           ((= i 6) zcat)
           ((= i 7) form)
-          (#t level))))))
+          ((= i 8) level)
+          (#t #f))))))
 
 ; bbunpack: each name, or standard input; the status
 (def %gz-files
@@ -733,7 +788,8 @@
 
 ; FILE.gz or FILE.bz2 for FILE, or FILE for FILE.gz and FILE.tar for
 ; FILE.tgz, or FILE for FILE.bz2, FILE.lzma, FILE.Z or FILE.xz; nil for
-; another suffix
+; another suffix.  lzop takes FILE for FILE.lzo and FILE.out for any other
+; name.
 (def %gz-new-name
   (fn (_ t file)
     (if (not (vec-ref t 1))
@@ -746,6 +802,8 @@
             (if (gz-ends? file ".lzma") (substring file 0 (- n 5)) ()))
           ((eq? (vec-ref t 7) (lit compress))
             (if (gz-ends? file ".Z") (substring file 0 (- n 2)) ()))
+          ((eq? (vec-ref t 7) (lit lzo))
+            (if (gz-ends? file ".lzo") (substring file 0 (- n 4)) (string-append file ".out")))
           ((eq? (vec-ref t 7) (lit xz))
             (if (gz-ends? file ".xz") (substring file 0 (- n 3)) ()))
           ((gz-ends? file ".gz") (substring file 0 (- n 3)))
@@ -836,6 +894,17 @@
 
 (def %gz-close-src (fn (_ src) (src (lit close))))
 
+; bbunpack's -v line once FILE is replaced with NEW.  Its percent is 100 less
+; the input's size times 100 over what the unpacker answered, all as an
+; unsigned int; lzop's unpacker answers 1, not the bytes it wrote, so the
+; line shows 100 less the size times 100, wrapped.
+(def %lzo-uint 4294967296)
+(def %lzo-replaced
+  (fn (_ file st new)
+    (let ((p (% (* (cu-stat-get st (lit size)) 100) %lzo-uint)))
+      (file-write 2 (%str-concat (list file ": " (cu-int->str (% (- (+ 100 %lzo-uint) p) %lzo-uint))
+                                       "% - replaced with " new "\n"))))))
+
 (def %gz-to-file
   (fn (_ t file st src new)
     (def name (%gz-name t))
@@ -857,6 +926,7 @@
                 (file-close fd)
                 (if (= r 0)
                   (do (if (= (first mtime) 0) () (guard (e ()) (file-set-times new (first mtime) (first mtime))))
+                      (if (vec-ref t 9) (%lzo-replaced file st new) ())
                       (if (vec-ref t 4) () (guard (e ()) (file-unlink file))))
                   (guard (e ()) (file-unlink new)))
                 r)))))))
@@ -874,6 +944,7 @@
             ((eq? (vec-ref t 7) (lit bz2)) (%bz-unpack! (%gz-name t) src fd))
             ((eq? (vec-ref t 7) (lit lzma)) (%lz-unpack! (%gz-name t) src fd))
             ((eq? (vec-ref t 7) (lit compress)) (%z-unpack! (%gz-name t) src fd))
+            ((eq? (vec-ref t 7) (lit lzo)) (%lzo-unpack! (%gz-name t) src fd (vec-ref t 8)))
             ((eq? (vec-ref t 7) (lit xz)) (%xz-unpack! (%gz-name t) src fd))
             (#t (%gz-unpack! (%gz-name t) src fd mtime)))
           0))))
@@ -986,5 +1057,5 @@
                   (if (pair? how) (src (first how))
                     (if (first again) (do (%set-first! again #f) p) (src))))))))))
 
-(provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-uncompress cu-unlzma cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-sink
+(provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-sink
   gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces)

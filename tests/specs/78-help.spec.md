@@ -3040,6 +3040,40 @@ stderr:
 status 0
 ```
 
+### unlzop
+
+```cu
+(run (list "unlzop" "--help") "")
+```
+---
+```output
+Usage: unlzop [-cfUvF] [FILE]...|
+|
+	-c	Write to stdout|
+	-f	Force|
+	-U	Delete input files|
+	-t	Test integrity|
+	-v	Verbose|
+	-F	Don't verify checksum|
+stderr:
+status 0
+```
+
+### lzopcat
+
+```cu
+(run (list "lzopcat" "--help") "")
+```
+---
+```output
+Usage: lzopcat [-vF] [FILE]...|
+|
+	-v	Verbose|
+	-F	Don't verify checksum|
+stderr:
+status 0
+```
+
 ### unxz
 
 ```cu
