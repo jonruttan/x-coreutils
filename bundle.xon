@@ -113,6 +113,6 @@
 ; loaded is written again (x-lang#1555); v0.67.0 refused the spec harness's.
 ;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
-(requires-release "v0.68.0")
+(requires-release "v0.69.0")
 
 (entry run)
