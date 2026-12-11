@@ -119,6 +119,7 @@ line:
     lsof
     lzcat
     lzma
+    lzopcat
     makemime
     md5sum
     mesg
@@ -237,6 +238,7 @@ line:
     unix2dos
     unlink
     unlzma
+    unlzop
     unshare
     unzip
     uptime
@@ -491,7 +493,7 @@ The applets tested there so far:
     lib/coreutils/ftpd.x         ftpd: busybox's FTP server, one connection on stdin, PASV, EPSV or PORT
     lib/coreutils/fuser.x        fuser: the processes that hold a file, a file system or a port, over the Host
     lib/coreutils/getopt.x       getopt, over musl's getopt_long, and the shell's quoting
-    lib/coreutils/gzip.x         gzip, gunzip, zcat, bzip2, bunzip2, bzcat, unlzma, lzcat, lzma and uncompress, a piece at a time through x-lang's streams
+    lib/coreutils/gzip.x         gzip, gunzip, zcat, bzip2, bunzip2, bzcat, unlzma, lzcat, lzma, uncompress, unlzop and lzopcat, a piece at a time through x-lang's streams
     lib/coreutils/hash.x         md5sum sha1sum cksum sum; the digests are x-lang's codecs
     lib/coreutils/hexdump.x      hexdump, hd and xxd over it, and xxd -r
     lib/coreutils/httpd.x        httpd: busybox's web server -- files, httpd.conf, ranges, ETags, inetd mode or a listener

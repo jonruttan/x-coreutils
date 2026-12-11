@@ -105,6 +105,8 @@
     (list "lzcat" ())
     (list "lzma" (%letters "dcfkt"))
     (list "uncompress" (%letters "cf"))
+    (list "unlzop" (%letters "cfUvtF"))
+    (list "lzopcat" (%letters "vF"))
     (list "bzip2" (%letters "cfkdt123456789"))
     (list "hd" ())
     (list "head" (%letters "ncqv"))
