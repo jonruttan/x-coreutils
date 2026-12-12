@@ -6,7 +6,7 @@
 ; @copyright 2026 Jon Ruttan
 ; @license MIT No Attribution (MIT-0)
 ;
-; The requests fstrim, fsfreeze and chattr make, by their _IOR, _IOW and
+; The requests fstrim, fsfreeze, chattr and lsattr make, by their _IOR, _IOW and
 ; _IOWR encodings in <linux/fs.h>, and the one door they go through: the ioctl syscall, as
 ; ioctl is variadic.  Darwin has none of these; there each answers ENOTTY,
 ; the errno a file system without the call gives on Linux, rather than a
@@ -21,10 +21,11 @@
 (def cu-fithaw 0xC0045878)
 (def cu-fitrim 0xC0185879)
 
-; _IOR('f', 1, long), _IOW('f', 2, long), _IOW('v', 2, long): the size
-; field is a long's, the platform's word
+; _IOR('f', 1, long), _IOW('f', 2, long), _IOR('v', 1, long),
+; _IOW('v', 2, long): the size field is a long's, the platform's word
 (def cu-fs-getflags (if (= %word-size 8) 0x80086601 0x80046601))
 (def cu-fs-setflags (if (= %word-size 8) 0x40086602 0x40046602))
+(def cu-fs-getversion (if (= %word-size 8) 0x80087601 0x80047601))
 (def cu-fs-setversion (if (= %word-size 8) 0x40087602 0x40047602))
 ; _IOR('X', 31, struct fsxattr), _IOW('X', 32, struct fsxattr): 28 bytes,
 ; the project ID at 12
@@ -32,13 +33,21 @@
 (def cu-fs-setxattr 0x401C5820)
 
 ; the attributes chattr and lsattr name, in e2fsprogs/e2fs_lib.c's order:
-; each letter and its FS_*_FL bit
+; each letter, its FS_*_FL bit and the long name lsattr -l prints
 (def cu-fs-attrs
-  (list (pair #\s 0x1) (pair #\u 0x2) (pair #\S 0x8) (pair #\D 0x10000) (pair #\i 0x10)
-        (pair #\a 0x20) (pair #\d 0x40) (pair #\A 0x80) (pair #\c 0x4) (pair #\E 0x800)
-        (pair #\j 0x4000) (pair #\I 0x1000) (pair #\t 0x8000) (pair #\T 0x20000)
-        (pair #\e 0x80000) (pair #\C 0x800000) (pair #\F 0x40000000)
-        (pair #\N 0x10000000) (pair #\P 0x20000000) (pair #\V 0x100000)))
+  (list (list #\s 0x1 "Secure_Deletion") (list #\u 0x2 "Undelete")
+        (list #\S 0x8 "Synchronous_Updates") (list #\D 0x10000 "Synchronous_Directory_Updates")
+        (list #\i 0x10 "Immutable") (list #\a 0x20 "Append_Only") (list #\d 0x40 "No_Dump")
+        (list #\A 0x80 "No_Atime") (list #\c 0x4 "Compression_Requested")
+        (list #\E 0x800 "Encrypted") (list #\j 0x4000 "Journaled_Data")
+        (list #\I 0x1000 "Indexed_directory") (list #\t 0x8000 "No_Tailmerging")
+        (list #\T 0x20000 "Top_of_Directory_Hierarchies") (list #\e 0x80000 "Extents")
+        (list #\C 0x800000 "No_COW") (list #\F 0x40000000 "Casefold")
+        (list #\N 0x10000000 "Inline_Data") (list #\P 0x20000000 "Project_Hierarchy")
+        (list #\V 0x100000 "Verity")))
+(def cu-fs-attr-letter (fn (_ a) (first a)))
+(def cu-fs-attr-bit (fn (_ a) (first (rest a))))
+(def cu-fs-attr-name (fn (_ a) (first (rest (rest a)))))
 (def cu-fs-dirsync 0x10000)
 
 ; ENOTTY, 25 on Darwin and Linux alike (x/type/err.x)

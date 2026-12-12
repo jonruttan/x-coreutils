@@ -1071,6 +1071,19 @@
             (Opts hidden (Opts flag "-c" ""))
             (Opts hidden (Opts flag "-u" ""))
             (Opts hidden (Opts flag "-C" ""))))))
+    ; getopt32's letters, read wherever they stand before a --, as musl
+    ; permutes them for busybox
+    (pair "lsattr"
+      (list
+        (Opts declare "lsattr" "[-Radlpv] [FILE]..."
+          "List ext2 file attributes"
+          (list
+            (Opts flag "-R" "Recurse")
+            (Opts flag "-a" "Include names starting with .")
+            (Opts flag "-d" "List directory names, not contents")
+            (Opts flag "-l" "List long flag names")
+            (Opts flag "-p" "List project ID")
+            (Opts flag "-v" "List version/generation number")))))
     (pair "pwd"
       (list
         (Opts declare "pwd" ""

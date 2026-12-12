@@ -115,6 +115,7 @@ line:
     logread
     logname
     ls
+    lsattr
     lsmod
     lsof
     lzcat
@@ -423,6 +424,7 @@ The applets tested there so far:
 - `linux64`
 - `logger`
 - `logread`
+- `lsattr`
 - `lsmod`
 - `minips`
 - `nameif`
@@ -490,7 +492,7 @@ The applets tested there so far:
     lib/coreutils/fs2.x          touch pwd install mktemp cmp
     lib/coreutils/fs3.x          stat du dd truncate unlink shred timeout usleep tty nohup
     lib/coreutils/fsfreeze.x     fsfreeze: FIFREEZE or FITHAW on MOUNTPOINT, --freeze or --unfreeze
-    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim, fsfreeze and chattr make, through the ioctl syscall
+    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim, fsfreeze, chattr and lsattr make, through the ioctl syscall
     lib/coreutils/fstrim.x       fstrim: FITRIM on MOUNTPOINT over -o -l -m, the bytes discarded under -v
     lib/coreutils/ftp.x          ftpget, ftpput and wget's ftp:// urls: busybox's FTP over a passive data connection
     lib/coreutils/ftpd.x         ftpd: busybox's FTP server, one connection on stdin, PASV, EPSV or PORT
@@ -520,6 +522,7 @@ The applets tested there so far:
     lib/coreutils/logger.x       logger: a message, or standard input's lines, to the system log through syslog(3)
     lib/coreutils/logread.x      logread: the messages in syslogd's shared buffer, once or as it grows
     lib/coreutils/ls.x           ls
+    lib/coreutils/lsattr.x       lsattr: a file's ext2 attributes listed, by letter or long name, its project ID and version
     lib/coreutils/lsmod.x        lsmod: the kernel's loaded modules, from /proc/modules
     lib/coreutils/mime.x         makemime and reformime: MIME messages made, and taken apart to files or a program
     lib/coreutils/more.x         more, the pager, and clear and reset, the terminal tools
@@ -543,6 +546,7 @@ The applets tested there so far:
     lib/coreutils/pscan.x        pscan: a TCP port scan of a host, its open ports and their services
     lib/coreutils/pstree.x       pstree: the process tree, its threads too, from a process or for a user
     lib/coreutils/rdate.x        rdate: the time asked of a server by RFC 868, set and shown
+    lib/coreutils/readdir.x      a directory's entries in readdir's order, . and .. kept, as iterate_on_dir walks them
     lib/coreutils/route.x        route: the routing tables shown, and routes added and deleted through the kernel's ioctls
     lib/coreutils/run.x          the entry, coreutils/run: operands mean "be the applet"
     lib/coreutils/runparts.x     run-parts: a directory's scripts, in order

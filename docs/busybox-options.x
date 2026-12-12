@@ -143,6 +143,7 @@
     (list "syslogd" (%letters "nRLCKOsblStDfm"))
     (list "logname" ())
     (list "ls" (%letters "1AaCxdLHRFplinshrSXvctuw"))
+    (list "lsattr" (%letters "Radlpv"))
     (list "lsmod" ())
     (list "lsof" ())
     (list "md5sum" (%letters "csw"))
