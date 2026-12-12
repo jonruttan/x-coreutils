@@ -1,6 +1,6 @@
 ; # x-coreutils -- the small tools, as applets
 ;
-; ## lib/coreutils/gzip.x -- gzip, gunzip, zcat, bzip2, bunzip2, bzcat, unlzma, lzcat, lzma
+; ## lib/coreutils/gzip.x -- gzip, gunzip, zcat, bzip2, bunzip2, bzcat, unlzma, lzcat, lzma, unxz, xzcat, xz
 ;
 ; @author [Jon Ruttan](jonruttan@gmail.com)
 ; @copyright 2026 Jon Ruttan
@@ -8,25 +8,28 @@
 ;
 ; busybox's gzip family (archival/gzip.c, bbunzip.c and libarchive's
 ; unpack_gz_stream), with bzip2, bunzip2 and bzcat on the same frame
-; (archival/bzip2.c, bbunzip.c's bunzip2_main and unpack_bz2_stream), and
-; unlzma and lzcat (bbunzip.c's unlzma_main, unpack_lzma_stream).  gzip
+; (archival/bzip2.c, bbunzip.c's bunzip2_main and unpack_bz2_stream),
+; unlzma and lzcat (bbunzip.c's unlzma_main, unpack_lzma_stream), and unxz
+; and xzcat (unxz_main, unpack_xz_stream).  gzip
 ; writes busybox's header -- no name, mtime 0, OS 3 -- then the data
 ; deflated, then its CRC and length; bzip2 writes one stream at the block
 ; size of the lowest -1 to -9 given, 9 when none, -s counting as -2; gunzip
 ; reads every member in turn, passing over a header's extra field, name,
 ; comment and CRC, and leaves whatever follows the last member when it is
 ; not another; bunzip2 reads every stream that follows another the same way;
-; unlzma reads one stream and nothing after it.  A FILE is replaced by
-; FILE.gz or FILE.bz2, or FILE.gz (or .tgz) by FILE (or .tar), or FILE.bz2
-; or FILE.lzma by FILE, the new file made with the old one's mode and,
-; after gunzip, a header's nonzero mtime; -c writes to standard output and
-; keeps the input, -k keeps it, -f replaces an output already there, -t only
-; checks.  bzcat is bunzip2 -c, and bzip2 -d or -t is bunzip2; zcat is
-; gunzip -c that takes bzip2 data too, and refuses what is neither; lzcat is
-; unlzma -c, and lzma is unlzma that needs -d or -t.
+; unlzma reads one stream and nothing after it; unxz reads every stream,
+; zero bytes between them, from the first 0xfd.  A FILE is replaced by
+; FILE.gz or FILE.bz2, or FILE.gz (or .tgz) by FILE (or .tar), or FILE.bz2,
+; FILE.lzma or FILE.xz by FILE, the new file made with the old one's mode
+; and, after gunzip, a header's nonzero mtime; -c writes to standard output
+; and keeps the input, -k keeps it, -f replaces an output already there, -t
+; only checks.  bzcat is bunzip2 -c, and bzip2 -d or -t is bunzip2; zcat is
+; gunzip -c that takes bzip2 and xz data too, and refuses what is none of
+; them; lzcat is unlzma -c, and lzma is unlzma that needs -d or -t; xzcat
+; and xz are unxz's the same way.
 ;
 ; The data goes a piece at a time through x-lang's Deflate, Inflate, Bzip2,
-; Bunzip2 and Unlzma streams, in x, so no C library is wanted (x-os has
+; Bunzip2, Unlzma and Unxz streams, in x, so no C library is wanted (x-os has
 ; none): no file is read whole.  busybox deflates with code of its own, so
 ; a gzip file holds the same data but not always the same bytes; a bzip2
 ; file is byte for byte busybox's.
@@ -569,10 +572,48 @@
                 (error e)))
       (go))))
 
+; busybox's xz reader starts as though a stream had just ended (its result's
+; first value, X_OK, is XZ_STREAM_END's 1): zero bytes are passed over, and
+; data is taken only from a 0xfd, the magic's first byte.  Anything else, or
+; no data at all, ends it with nothing written and no error.
+(def %xz-at-magic?
+  (fn (self rd)
+    (let ((p (%gz-piece rd)))
+      (if (null? p) #f
+        (let ((b (%gz-at-byte p (vec-ref rd 2))))
+          (if (= b 0) (do (vec-set! rd 2 (+ (vec-ref rd 2) 1)) (self rd)) (= b 253)))))))
+
+; SRC's streams decoded to FD, as unpack_xz_stream reads them: from the
+; first 0xfd, every stream in turn, zero bytes between them, to the end or
+; to a byte that cannot start one, which is not read.  Bad data, data cut
+; short among it, is "corrupted data", what was decoded before it written.
+(def %xz-unpack!
+  (fn (_ name src fd)
+    (import x/codec/unxz)
+    (def rd (%gz-reader src))
+    (def z (Unxz stream))
+    (def out (fn (_ r) (%gz-write! fd (first r) (first (rest r)))))
+    (def go
+      (fn (self)
+        (unless (Unxz done? z)
+          (let ((p (%gz-piece rd)))
+            (if (null? p) (out (Unxz finish z))
+              (let ((at (vec-ref rd 2)))
+                (do (vec-set! rd 2 (rest p))
+                    (out (Unxz feed z (first p) at (- (rest p) at)))
+                    (cu-sweep-tick! 0)
+                    (self))))))))
+    (when (%xz-at-magic? rd)
+      (guard (e (if (eq? (cu-err-label e) (lit value))
+                  (do (let ((o (%lz-at (lit out) (e data)))) (if (null? o) () (out o)))
+                      (%gz-die name "corrupted data"))
+                  (error e)))
+        (go)))))
+
 ; --- the applets -------------------------------------------------------------------
 
 ; How a run goes, in a vector: the applet's name, unpacking?, -c, -f, -k, -t,
-; zcat's check of the magic, the format (gz, bz2, lzma, compress or lzo),
+; zcat's check of the magic, the format (gz, bz2, lzma, compress, lzo or xz),
 ; bzip2's block size digit or whether lzop verifies checksums, and lzop's -v.
 (def %gz-name (fn (_ t) (vec-ref t 0)))
 
@@ -691,6 +732,31 @@
 ; lzop -dc
 (def cu-lzopcat (fn (_ argv stdin-thunk) (%lzo-run "lzopcat" argv stdin-thunk #t)))
 
+; busybox's unxz_main: bbunpack over the xz streams; xzcat is unxz -c
+(def cu-unxz
+  (fn (_ argv stdin-thunk)
+    (%gz-run-guarded
+      (fn (_)
+        (let ((o (cu-opts "unxz" argv)))
+          (%gz-files (%gz-settings "unxz" o (lit xz) #t #f #f 0) (Opts operands o) stdin-thunk))))))
+
+(def cu-xzcat
+  (fn (_ argv stdin-thunk)
+    (%gz-run-guarded
+      (fn (_)
+        (let ((o (cu-opts "xzcat" argv)))
+          (%gz-files (%gz-settings "xzcat" o (lit xz) #t #t #f 0) (Opts operands o) stdin-thunk))))))
+
+; xz is unxz that shows its usage unless given -d or -t
+(def cu-xz
+  (fn (_ argv stdin-thunk)
+    (%gz-run-guarded
+      (fn (_)
+        (let ((o (cu-opts "xz" argv)))
+          (if (if (Opts on? o "-d") #t (Opts on? o "-t"))
+            (%gz-files (%gz-settings "xz" o (lit xz) #t #f #f 0) (Opts operands o) stdin-thunk)
+            (cu-usage "xz")))))))
+
 (def %gz-on? (fn (_ o a b) (if (Opts on? o a) #t (Opts on? o b))))
 
 ; CAT writes to standard output whatever the options; ZCAT checks the magic;
@@ -721,8 +787,9 @@
     (go (if (null? names) (list "-") names) 0)))
 
 ; FILE.gz or FILE.bz2 for FILE, or FILE for FILE.gz and FILE.tar for
-; FILE.tgz, or FILE for FILE.bz2, FILE.lzma or FILE.Z; nil for another
-; suffix.  lzop takes FILE for FILE.lzo and FILE.out for any other name.
+; FILE.tgz, or FILE for FILE.bz2, FILE.lzma, FILE.Z or FILE.xz; nil for
+; another suffix.  lzop takes FILE for FILE.lzo and FILE.out for any other
+; name.
 (def %gz-new-name
   (fn (_ t file)
     (if (not (vec-ref t 1))
@@ -737,6 +804,8 @@
             (if (gz-ends? file ".Z") (substring file 0 (- n 2)) ()))
           ((eq? (vec-ref t 7) (lit lzo))
             (if (gz-ends? file ".lzo") (substring file 0 (- n 4)) (string-append file ".out")))
+          ((eq? (vec-ref t 7) (lit xz))
+            (if (gz-ends? file ".xz") (substring file 0 (- n 3)) ()))
           ((gz-ends? file ".gz") (substring file 0 (- n 3)))
           ((gz-ends? file ".tgz") (string-append (substring file 0 (- n 4)) ".tar"))
           (#t ()))))))
@@ -764,15 +833,18 @@
 (def %gz-why
   (fn (_ op name) (file-err-text (Err from-errno (Err errno-of -1) op name))))
 
-; zcat takes gzip's magic or bzip2's "BZ", as busybox's setup_unzip_on_fd
-; tells them, the run's format set to match, and refuses what begins with
-; neither; the source, its first piece put back
+; zcat takes gzip's magic, bzip2's "BZ" or xz's six bytes, as busybox's
+; setup_unzip_on_fd tells them, the run's format set to match, and refuses
+; what begins with none of them; xz's first two bytes with fewer than four
+; after them end the run, as its read of them dies.  The source, its first
+; piece put back.
 (def %gz-checked
   (fn (_ t src)
     (if (not (vec-ref t 6)) src
       (let ((p (src)))
         (if (Err err? p) (error p)
           (let ((form (%gz-form p)))
+            (when (eq? form (lit short)) (%gz-end (%gz-name t) "short read"))
             (if (null? form) (%gz-die (%gz-name t) "no gzip/bzip2/xz magic")
               (let ((first? (list #t)))
                 (do (vec-set! t 7 form)
@@ -780,15 +852,29 @@
                       (if (pair? how) (src (first how))
                         (if (first first?) (do (%set-first! first? #f) p) (src)))))))))))))
 
-; the format piece P begins with: gz, bz2, or nil
+; the format piece P begins with: gz, bz2, xz, short for xz's first two
+; bytes and fewer than four after them, or nil
 (def %gz-form
   (fn (_ p)
     (if (< (rest p) 2) ()
-      (let ((a (char->integer (byte-at (first p) 0))) (b (char->integer (byte-at (first p) 1))))
+      (let ((a (%gz-at-byte p 0)) (b (%gz-at-byte p 1)))
         (match
           ((if (= a 31) (= b 139) #f) (lit gz))
           ((if (= a 66) (= b 90) #f) (lit bz2))
+          ((if (= a 253) (= b 55) #f)
+            (match
+              ((< (rest p) 6) (lit short))
+              ((%gz-bytes-are? p 2 (list 122 88 90 0)) (lit xz))
+              (#t ())))
           (#t ()))))))
+
+(def %gz-at-byte (fn (_ p i) (& (char->integer (byte-at (first p) i)) 255)))
+
+; do P's bytes from I hold BYTES?
+(def %gz-bytes-are?
+  (fn (self p i bytes)
+    (if (null? bytes) #t
+      (if (= (%gz-at-byte p i) (first bytes)) (self p (+ i 1) (rest bytes)) #f))))
 
 ; where the run's output goes, and what is removed after
 (def %gz-to
@@ -859,6 +945,7 @@
             ((eq? (vec-ref t 7) (lit lzma)) (%lz-unpack! (%gz-name t) src fd))
             ((eq? (vec-ref t 7) (lit compress)) (%z-unpack! (%gz-name t) src fd))
             ((eq? (vec-ref t 7) (lit lzo)) (%lzo-unpack! (%gz-name t) src fd (vec-ref t 8)))
+            ((eq? (vec-ref t 7) (lit xz)) (%xz-unpack! (%gz-name t) src fd))
             (#t (%gz-unpack! (%gz-name t) src fd mtime)))
           0))))
 
@@ -970,5 +1057,5 @@
                   (if (pair? how) (src (first how))
                     (if (first again) (do (%set-first! again #f) p) (src))))))))))
 
-(provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-zcat gz-at gz-copy gz-ends? gz-sink
+(provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-sink
   gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces)

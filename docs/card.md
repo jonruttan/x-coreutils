@@ -135,6 +135,7 @@ printf abc | x -l coreutils -- uuencode f | head -1 -> begin 644 f
 | `od` `xxd` `hexdump` `hd` `ascii`        | bytes shown                    |
 | `gzip` `gunzip` `zcat` `bzip2` `bunzip2` `bzcat` | compress, and back     |
 | `lzma` `unlzma` `lzcat`                  | decompress only                |
+| `xz` `unxz` `xzcat`                      | decompress only                |
 | `tar` `cpio` `unzip`                     | archives                       |
 | `cryptpw` `mkpasswd` `uuidgen`           | password hashes; an id         |
 
@@ -189,7 +190,7 @@ cd $(mktemp -d); : > f; x -l coreutils -- diff -u f f 2>&1 | grep -c Usage -> 1
 | `expr`'s `:` has no `\+` `\?` `\|` `\{n,m\}` | all of them                  |
 | `chmod -w f` is refused: write `chmod a-w f` | taken                        |
 | `diff -u` is refused: `-U LINES` asks for context | taken                   |
-| `lzma` only decompresses                    | xz's compresses too           |
+| `lzma` and `xz` only decompress             | xz's compress too             |
 | `tty` says `/dev/tty` or `not a tty`        | the terminal's name           |
 | `which` tests that a file is there          | that it can be run            |
 

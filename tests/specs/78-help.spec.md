@@ -3074,6 +3074,59 @@ stderr:
 status 0
 ```
 
+### unxz
+
+```cu
+(run (list "unxz" "--help") "")
+```
+---
+```output
+Usage: unxz [-cfk] [FILE]...|
+|
+Decompress FILEs (or stdin)|
+|
+	-c	Write to stdout|
+	-f	Force|
+	-k	Keep input files|
+	-t	Test integrity|
+stderr:
+status 0
+```
+
+### xzcat
+
+```cu
+(run (list "xzcat" "--help") "")
+```
+---
+```output
+Usage: xzcat [FILE]...|
+|
+Decompress to stdout|
+stderr:
+status 0
+```
+
+### xz
+
+```cu
+(run (list "xz" "--help") "")
+```
+---
+```output
+Usage: xz -d [-cfk] [FILE]...|
+|
+Decompress FILEs (or stdin)|
+|
+	-d	Decompress|
+	-c	Write to stdout|
+	-f	Force|
+	-k	Keep input files|
+	-t	Test integrity|
+stderr:
+status 0
+```
+
 ### bzip2
 
 ```cu
