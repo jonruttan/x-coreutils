@@ -108,6 +108,7 @@
 (import coreutils/logger cu-logger)
 (import coreutils/logread cu-logread)
 (import coreutils/ls cu-ls ls-cell ls-user-cell)
+(import coreutils/lsattr cu-lsattr)
 (import coreutils/lsmod cu-lsmod)
 (import coreutils/mime cu-makemime cu-reformime mm-b64 mm-ci= mm-getc mm-gets mm-in
   mm-source!)

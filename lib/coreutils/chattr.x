@@ -16,12 +16,12 @@
 (module coreutils/chattr)
 
 (import coreutils/cli cu-usage)
-(import coreutils/fsioctl cu-fs-attrs cu-fs-dirsync cu-fs-getflags cu-fs-getxattr
-  cu-fs-ioctl cu-fs-setflags cu-fs-setversion cu-fs-setxattr)
+(import coreutils/fsioctl cu-fs-attr-bit cu-fs-attr-letter cu-fs-attrs cu-fs-dirsync
+  cu-fs-getflags cu-fs-getxattr cu-fs-ioctl cu-fs-setflags cu-fs-setversion cu-fs-setxattr)
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/prims byte-at byte-len cu-err-label cu-ptr-ref cu-str->ptr
-  cu-sweep-steps cu-sweep-tick! file-close file-list-dir file-write filter libc-strerror
-  string-append)
+  cu-sweep-steps cu-sweep-tick! file-close file-write libc-strerror)
+(import coreutils/readdir cu-concat-path cu-lstat-type cu-readdir)
 (import coreutils/xatonum cu-xatou)
 
 ; the OPT_ bits of chattr.c
@@ -61,7 +61,7 @@
     (let go ((as (rest cu-fs-attrs)))
       (match
         ((null? as) (%ch-usage))
-        ((= (first (first as)) c) (rest (first as)))
+        ((= (cu-fs-attr-letter (first as)) c) (cu-fs-attr-bit (first as)))
         (#t (go (rest as)))))))
 
 (def %ch-modifier?
@@ -98,11 +98,6 @@
                   (%ch-or! g (if rem? %ch-rf %ch-af) (%ch-flag-of c))
                   (go (+ i 1) more)))))))))
 
-(def %ch-type
-  (fn (_ st)
-    (let ((e (filter (fn (_ kv) (eq? (first kv) (lit file-type))) st)))
-      (if (null? e) () (rest (first e))))))
-
 (def %ch-fails
   (fn (_ what name e) (%ch-warn (%str-concat (list what " on " name ": " (libc-strerror e))))))
 
@@ -138,32 +133,22 @@
           (let ((e (cu-fs-ioctl fd cu-fs-setflags buf)))
             (unless (= e 0) (%ch-fails "setting flags" name e)))))))
 
-; concat_path_file: DIR and N with one / between
-(def %ch-join
-  (fn (_ dir n)
-    (def k (byte-len dir))
-    (if (if (> k 0) (= (byte-at dir (- k 1)) #\/) #f)
-      (string-append dir n)
-      (%str-concat (list dir "/" n)))))
-
 ; change_attributes: NAME given G, and under -R what a directory holds
 (def %ch-change
   (fn (self name g)
     (cu-sweep-tick! cu-sweep-steps)
-    ; a failed lstat's errno, for the C library's own text of it, as
-    ; perror gives
-    (def st (guard (e (Assoc get (lit errno) (e data))) (File lstat name)))
-    (if (number? st)
-      (%ch-warn (%str-concat (list "can't stat '" name "': " (libc-strerror st))))
-      (let ((type (%ch-type st)))
+    (def type (cu-lstat-type name))
+    (if (number? type)
+      (%ch-warn (%str-concat (list "can't stat '" name "': " (libc-strerror type))))
+      (do
         (when (if (eq? type (lit file)) #t (if (eq? type (lit link)) #t (eq? type (lit dir))))
           (let ((fd (File open name (list (lit rdonly) (lit nonblock) (lit noctty) (lit nofollow)))))
             (if (< fd 0)
               (%ch-warn (%str-concat (list "can't open '" name "': " (libc-strerror (Err errno-of fd)))))
               (do (%ch-apply fd name type g) (file-close fd))))
           (when (if (vec-ref g %ch-recursive) (eq? type (lit dir)) #f)
-            (map (fn (_ n) (unless (if (string=? n ".") #t (string=? n "..")) (self (%ch-join name n) g)))
-              (guard (_ ()) (file-list-dir name)))))))))
+            (map (fn (_ n) (unless (if (string=? n ".") #t (string=? n "..")) (self (cu-concat-path name n) g)))
+              (cu-readdir name))))))))
 
 (def cu-chattr
   (fn (_ argv stdin-thunk)

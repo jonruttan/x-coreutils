@@ -114,6 +114,7 @@ the work.  Applet parity is the other axis: see the README.
 | `logread` | -f -F | -f -F |  | 100% |
 | `logname` |  |  |  | - |
 | `ls` | -1 -A -a -C -x -d -L -H -R -F -p -l -i -n -s -h -r -S -X -v -c -t -u -w | -1 -a -A -x -d -L -H -R -p -F -l -i -n -s -h -S -X -v -t -r -c -u -C -w |  | 100% |
+| `lsattr` | -R -a -d -l -p -v | -R -a -d -l -p -v |  | 100% |
 | `lsmod` |  |  |  | - |
 | `lsof` |  |  |  | - |
 | `lzcat` |  | -c -f -k -v -q -d -t |  | - |
