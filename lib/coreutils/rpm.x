@@ -26,11 +26,14 @@
 
 (import coreutils/cli cu-usage)
 (import coreutils/date cu-date-fmt cu-date-split)
-(import coreutils/gzip gz-unpack-to)
+(import coreutils/cpio cp-rpm-extract)
+(import coreutils/gzip gz-unpack-to gz-unpacked-pieces)
 (import coreutils/prims bit-and bit-or byte-at byte-len char->integer cu-err-label
-  cu-int->str cu/ file-close file-err-text file-open-or-err file-open-read file-seek
-  file-write filter length map reverse set-first! str-make-raw string-append string=?
-  vec-make vec-ref vec-set!)
+  cu-int->str cu-stat-get cu/ file-chmod file-chown file-close file-copy
+  file-err-text file-lstat-full file-open-or-err file-open-read file-seek
+  file-set-times file-unlink file-write filter length map reverse set-first!
+  str-make-raw string-append string=? sys-getgid sys-getuid sys-group-id
+  sys-user-id vec-make vec-ref vec-set!)
 (import coreutils/tar tar-field tar-fill! tar-reader tar-resolve!)
 (import coreutils/text cu-fd-chunks cu-pad-right cu-run-part)
 
@@ -44,7 +47,8 @@
 ; THUNK's status, or 1 where it ended the run, its message said
 (def %rp-guarded
   (fn (_ thunk)
-    (guard (e (if (eq? (cu-err-label e) (lit rpm))
+    (guard (e (if (pair? (filter (fn (_ l) (eq? (cu-err-label e) l))
+                           (list (lit rpm) (lit gzip) (lit gzip-end) (lit cpio))))
                 (do (file-write 2 (string-append (e msg) "\n")) 1)
                 (error e)))
       (thunk))))
@@ -249,6 +253,8 @@
 (def %TAG-GROUP 1016)
 (def %TAG-URL 1020)
 (def %TAG-FILEFLAGS 1037)
+(def %TAG-FILEUSERNAME 1039)
+(def %TAG-FILEGROUPNAME 1040)
 (def %TAG-SOURCERPM 1044)
 (def %TAG-PREFIXS 1098)
 (def %TAG-DIRINDEXES 1116)
@@ -350,22 +356,91 @@
     (go 0 (%rp-count-of pkg %TAG-BASENAMES))))
 
 ; each package FILES names, queried as FUNC asks
+; -qp of PKG, as FUNC's bits ask
 (def %rp-query
+  (fn (_ pkg func)
+    (do (if (= (bit-and func 20) 0)
+          (file-write 1 (%str-concat
+                          (list (%rp-s (%rp-str pkg %TAG-NAME 0)) "-"
+                                (%rp-s (%rp-str pkg %TAG-VERSION 0)) "-"
+                                (%rp-s (%rp-str pkg %TAG-RELEASE 0)) "\n")))
+          ())
+        (if (= (bit-and func 4) 0) () (%rp-info pkg))
+        (if (= (bit-and func 16) 0) () (%rp-list pkg func)))))
+
+; --- -i --------------------------------------------------------------------------
+
+; loop_through_files: (NAME . INDEX) for each of PKG's files, its directory's
+; name and its own joined, up to the first index with no name
+(def %rp-files
+  (fn (_ pkg)
+    (def go
+      (fn (self i acc)
+        (let ((b (%rp-str pkg %TAG-BASENAMES i)))
+          (if (null? b) (reverse acc)
+            (self (+ i 1)
+              (pair (pair (string-append (%rp-s (%rp-str pkg %TAG-DIRNAMES (%rp-int pkg %TAG-DIRINDEXES i))) b) i)
+                    acc))))))
+    (go 0 ())))
+
+; fileaction_dobackup: a configuration file that is there, a regular file,
+; copied to NAME.rpmorig, its owner, mode and times kept, and removed -- one
+; there before is replaced, as copy_file replaces it
+(def %rp-backup!
+  (fn (_ pkg f)
+    (def name (first f))
+    (def st (if (= (bit-and (%rp-int pkg %TAG-FILEFLAGS (rest f)) %RPMFILE-CONFIG) 0) ()
+              (file-lstat-full name)))
+    (if (if (null? st) #t (not (= (bit-and (cu-stat-get st (lit mode)) 61440) 32768))) ()
+      (let ((to (string-append name ".rpmorig")))
+        (do (guard (e ()) (file-unlink to))
+            (file-copy name to)
+            (guard (e ()) (file-chown to (cu-stat-get st (lit uid)) (cu-stat-get st (lit gid))))
+            (guard (e ()) (file-chmod to (bit-and (cu-stat-get st (lit mode)) 4095)))
+            (guard (e ()) (file-set-times to (cu-stat-get st (lit atime)) (cu-stat-get st (lit mtime))))
+            (guard (e ()) (file-unlink name)))))))
+
+; fileaction_setowngrp: the file given to its user and group by their names,
+; or to the run's own ids where the system knows no such name
+(def %rp-own!
+  (fn (_ pkg f)
+    (def id
+      (fn (_ tag look own)
+        (let ((n (%rp-str pkg tag (rest f))))
+          (let ((v (if (null? n) () (look n)))) (if (null? v) (own) v)))))
+    (guard (e ())
+      (file-chown (first f) (id %TAG-FILEUSERNAME sys-user-id sys-getuid)
+                  (id %TAG-FILEGROUPNAME sys-group-id sys-getgid)))))
+
+; -i of PKG, its payload read from RD: the configuration files backed up, the
+; payload extracted -- a binary package's at /, a source package's here, the
+; run left where it is for the packages after -- and each file's owner set
+(def %rp-install
+  (fn (_ pkg rd)
+    (def files (%rp-files pkg))
+    (do (map (fn (_ f) (%rp-backup! pkg f)) files)
+        (if (null? (%rp-str pkg %TAG-SOURCERPM 0)) () (Sys chdir "/"))
+        (let ((src (gz-unpacked-pieces "rpm" (%rp-rest rd))))
+          (guard (e (do (src (lit close)) (error e)))
+            (do (cp-rpm-extract "rpm" src) (src (lit close)))))
+        (map (fn (_ f) (%rp-own! pkg f)) files))))
+
+; each of FILES read, then installed or queried as FUNC asks, as rpm_main's
+; loop takes them: a package that asks neither is the usage
+(def %rp-run
   (fn (_ func files)
-    (def one
-      (fn (_ file)
-        (let ((o (%rp-open "rpm" file)))
-          (let ((pkg (%rp-headers "rpm" file (rest o))))
-            (do (if (= (bit-and func 20) 0)
-                  (file-write 1 (%str-concat
-                                  (list (%rp-s (%rp-str pkg %TAG-NAME 0)) "-"
-                                        (%rp-s (%rp-str pkg %TAG-VERSION 0)) "-"
-                                        (%rp-s (%rp-str pkg %TAG-RELEASE 0)) "\n")))
-                  ())
-                (if (= (bit-and func 4) 0) () (%rp-info pkg))
-                (if (= (bit-and func 16) 0) () (%rp-list pkg func))
-                (file-close (first o)))))))
-    (do (map one files) 0)))
+    (def go
+      (fn (self l)
+        (if (null? l) 0
+          (let ((o (%rp-open "rpm" (first l))))
+            (let ((pkg (%rp-headers "rpm" (first l) (rest o))))
+              (match
+                ((not (= (bit-and func 2) 0))
+                  (do (%rp-install pkg (rest o)) (file-close (first o)) (self (rest l))))
+                ((= (bit-and func 9) 9)
+                  (do (%rp-query pkg func) (file-close (first o)) (self (rest l))))
+                (#t (do (file-close (first o)) (cu-usage "rpm")))))))))
+    (go files)))
 
 (def cu-rpm
   (fn (_ argv stdin-thunk)
@@ -375,7 +450,6 @@
           (match
             ((eq? f (lit usage)) (cu-usage "rpm"))
             ((null? (rest f)) (cu-usage "rpm"))
-            ((= (bit-and (first f) 9) 9) (%rp-query (first f) (rest f)))
-            (#t (cu-usage "rpm"))))))))
+            (#t (%rp-run (first f) (rest f)))))))))
 
 (provide coreutils/rpm cu-rpm cu-rpm2cpio)
