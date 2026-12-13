@@ -42,7 +42,7 @@
   file-err-text file-open-err file-open-wronly file-set-times file-stat-full
   file-unlink file-write filter gz-word-bytes length reverse str-make-raw
   string-append string=? substring vec-build vec-ref vec-set!)
-(import coreutils/text cu-pieces)
+(import coreutils/text cu-pieces cu-run-join)
 
 (import x/codec/deflate)
 (import x/codec/inflate)
@@ -1057,5 +1057,43 @@
                   (if (pair? how) (src (first how))
                     (if (first again) (do (%set-first! again #f) p) (src))))))))))
 
+; --- rpm2cpio's payload ------------------------------------------------------------
+
+; (HEAD . SOURCE): SRC's first piece grown to N bytes, or all there are where
+; fewer, and SRC handing it out first -- the magic is read from that piece alone
+(def %gz-gathered
+  (fn (_ src n)
+    (def grow
+      (fn (self p)
+        (if (>= (rest p) n) p
+          (let ((q (src)))
+            (if (if (Err err? q) #t (= (rest q) 0)) p (self (cu-run-join p q 0 (rest q))))))))
+    (let ((p (src)))
+      (if (Err err? p) (error p)
+        (let ((head (grow p)) (again (list #t)))
+          (pair head
+            (fn (_ . how)
+              (if (pair? how) (src (first how))
+                (if (first again) (do (%set-first! again #f) head) (src))))))))))
+
+; SRC's pieces, an rpm's payload, unpacked to FD as rpm2cpio's
+; setup_unzip_on_fd unpacks them, said under NAME: as FORM, or as their magic
+; tells them where FORM is nil, a payload of fewer than its 2 bytes cut short.
+; The status.
+(def gz-unpack-to
+  (fn (_ name src fd form)
+    (def t
+      (vec-build 10
+        (fn (_ i)
+          (match
+            ((= i 0) name) ((= i 1) #t) ((= i 2) #t) ((= i 6) (null? form))
+            ((= i 7) (if (null? form) (lit gz) form)) ((= i 8) 0)
+            (#t #f)))))
+    (%gz-run-guarded
+      (fn (_)
+        (let ((g (%gz-gathered src 6)))
+          (do (when (if (null? form) (< (rest (first g)) 2) #f) (%gz-end name "short read"))
+              (%gz-work t (%gz-checked t (rest g)) fd (list 0))))))))
+
 (provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-sink
-  gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces)
+  gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces gz-unpack-to)

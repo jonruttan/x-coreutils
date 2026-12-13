@@ -176,6 +176,8 @@ line:
     rm
     rmdir
     route
+    rpm
+    rpm2cpio
     run-parts
     sendmail
     seq
@@ -548,6 +550,7 @@ The applets tested there so far:
     lib/coreutils/rdate.x        rdate: the time asked of a server by RFC 868, set and shown
     lib/coreutils/readdir.x      a directory's entries in readdir's order, . and .. kept, as iterate_on_dir walks them
     lib/coreutils/route.x        route: the routing tables shown, and routes added and deleted through the kernel's ioctls
+    lib/coreutils/rpm.x          rpm's queries and rpm2cpio: a package's header read, and its payload unpacked through gzip.x
     lib/coreutils/run.x          the entry, coreutils/run: operands mean "be the applet"
     lib/coreutils/runparts.x     run-parts: a directory's scripts, in order
     lib/coreutils/sendmail.x     sendmail: a message on stdin sent by SMTP, -S or a -H helper, AUTH LOGIN or PLAIN

@@ -22,6 +22,8 @@
   (list
     (list "arch" ())
     (list "ar" (%letters "xptrov"))
+    (list "rpm" (%letters "iqpldc"))
+    (list "rpm2cpio" ())
     (list "arp" (%letters "adsvniDApH"))
     (list "arping" (%letters "fqbDUAcwIs"))
     (list "nameif" (%letters "sc"))
