@@ -6,11 +6,12 @@
 ; @copyright 2026 Jon Ruttan
 ; @license MIT No Attribution (MIT-0)
 ;
-; The requests fstrim, fsfreeze, chattr and lsattr make, by their _IOR, _IOW and
-; _IOWR encodings in <linux/fs.h>, and the one door they go through: the ioctl syscall, as
-; ioctl is variadic.  Darwin has none of these; there each answers ENOTTY,
-; the errno a file system without the call gives on Linux, rather than a
-; Linux request number reaching a Darwin file system.
+; The requests fstrim, fsfreeze, chattr, lsattr and blkdiscard make, by
+; their _IO, _IOR, _IOW and _IOWR encodings in <linux/fs.h>, and the one
+; door they go through: the ioctl syscall, as ioctl is variadic.  Darwin
+; has none of these; there each answers ENOTTY, the errno a file system
+; without the call gives on Linux, rather than a Linux request number
+; reaching a Darwin file system.
 
 (module coreutils/fsioctl)
 
@@ -20,6 +21,12 @@
 (def cu-fifreeze 0xC0045877)
 (def cu-fithaw 0xC0045878)
 (def cu-fitrim 0xC0185879)
+
+; _IO(0x12, 119), _IO(0x12, 125), _IOR(0x12, 114, size_t): the last's size
+; field is a size_t's, the platform's word
+(def cu-blk-discard 0x1277)
+(def cu-blk-secdiscard 0x127D)
+(def cu-blk-getsize64 (if (= %word-size 8) 0x80081272 0x80041272))
 
 ; _IOR('f', 1, long), _IOW('f', 2, long), _IOR('v', 1, long),
 ; _IOW('v', 2, long): the size field is a long's, the platform's word

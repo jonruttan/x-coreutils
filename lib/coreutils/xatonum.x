@@ -7,10 +7,11 @@
 ; @license MIT No Attribution (MIT-0)
 ;
 ; libbb/xatonum_template.c's xstrtoull_range_sfx at base 10, 0..ULLONG_MAX,
-; with libbb/xatonum.c's kmg_i_suffixes: what xatoull_sfx(s, kmg_i_suffixes)
-; answers; and xatou, the same over unsigned int with no suffixes.  The count is kept as the bits of an unsigned long long in a
-; 64-bit word, so a value past 2^63-1 is the negative number C reads in
-; an off_t.
+; with one of libbb/xatonum.c's suffix tables: what xatoull_sfx(s,
+; kmg_i_suffixes) and xatoull_sfx(s, kMG_suffixes) answer; and xatou, the
+; same over unsigned int with no suffixes.  The count is kept as the bits
+; of an unsigned long long in a 64-bit word, so a value past 2^63-1 is the
+; negative number C reads in an off_t.
 
 (module coreutils/xatonum)
 
@@ -24,13 +25,26 @@
 (def %xn-kmg-i
   (list (pair (list "KiB" "kiB" "K" "k") 1024)
         (pair (list "MiB" "miB" "M" "m") 1048576)
-        (pair (list "GiB" "giB" "G" "g") 1073741824)))
+        (pair (list "GiB" "giB" "G" "g") 1073741824)
+        (pair (list "KB") 1000)
+        (pair (list "MB") 1000000)
+        (pair (list "GB") 1000000000)))
 
-; the multiplier TAIL names: 1 for none, nil where no suffix is TAIL
+; kMG_suffixes, libbb.h: cwbkMG_suffixes from its kB on, libbb/xatonum.c
+(def %xn-kmg
+  (list (pair (list "kB" "kD" "KB" "KD") 1000)
+        (pair (list "k" "K") 1024)
+        (pair (list "MB" "MD") 1000000)
+        (pair (list "M") 1048576)
+        (pair (list "GB" "GD") 1000000000)
+        (pair (list "G") 1073741824)))
+
+; the multiplier TAIL names in the suffix table TABLE: 1 for none, nil
+; where no suffix is TAIL
 (def %xn-scale
-  (fn (_ tail)
+  (fn (_ tail table)
     (if (= (byte-len tail) 0) 1
-      (let go ((ss %xn-kmg-i))
+      (let go ((ss table))
         (match
           ((null? ss) ())
           ((cu-member-s? tail (first (first ss))) (rest (first ss)))
@@ -53,16 +67,16 @@
 (def %xn-invalid
   (fn (_ s) (Err make (lit number) (%str-concat (list "invalid number '" s "'")) ())))
 
-; S's count, as a 64-bit word's bits, or the Err libbb would die with: no
-; sign, no leading space and at least one digit, then a suffix or nothing.
-; strtoull's overflow is an invalid number; a suffix that carries the count
-; past ULLONG_MAX is out of range.
-(def cu-xatoull-kmg
-  (fn (_ s)
+; S's count under the suffix table TABLE, as a 64-bit word's bits, or the
+; Err libbb would die with: no sign, no leading space and at least one
+; digit, then a suffix or nothing.  strtoull's overflow is an invalid
+; number; a suffix that carries the count past ULLONG_MAX is out of range.
+(def %xn-xatoull-sfx
+  (fn (_ s table)
     (def n (byte-len s))
     (def end (%xn-digits-end s))
     (def v (%xn-digits-value s end))
-    (def scale (%xn-scale (substring s end n)))
+    (def scale (%xn-scale (substring s end n) table))
     (match
       ((if (= end 0) #t (if (> v %xn-ullong-max) #t (null? scale)))
         (%xn-invalid s))
@@ -70,6 +84,12 @@
         (Err make (lit number)
           (%str-concat (list "number " s " is not in 0.." (cu-int->str %xn-ullong-max) " range")) ()))
       (#t (cu-ull-bits (* v scale))))))
+
+; xatoull_sfx(S, kmg_i_suffixes)
+(def cu-xatoull-kmg (fn (_ s) (%xn-xatoull-sfx s %xn-kmg-i)))
+
+; xatoull_sfx(S, kMG_suffixes)
+(def cu-xatoull-kMG (fn (_ s) (%xn-xatoull-sfx s %xn-kmg)))
 
 (def %xn-uint-max (- (* 0x10000 0x10000) 1))
 
@@ -87,5 +107,15 @@
 ; the 64-bit word holding unsigned V
 (def cu-ull-bits (fn (_ v) (if (> v %xn-llong-max) (- v %xn-two64) v)))
 
+; the unsigned count the 64-bit word W holds
+(def cu-ull-value (fn (_ w) (if (< w 0) (+ w %xn-two64) w)))
+
 ; the unsigned decimal of the 64-bit word W, as %llu prints it
-(def cu-ull->str (fn (_ w) (cu-int->str (if (< w 0) (+ w %xn-two64) w))))
+(def cu-ull->str (fn (_ w) (cu-int->str (cu-ull-value w))))
+
+; the 64-bit word holding A - B, both 64-bit words, wrapped as uint64_t
+; arithmetic wraps
+(def cu-ull-sub
+  (fn (_ a b)
+    (def d (- (cu-ull-value a) (cu-ull-value b)))
+    (cu-ull-bits (if (< d 0) (+ d %xn-two64) d))))

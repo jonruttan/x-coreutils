@@ -141,6 +141,27 @@ fallocate: invalid number '1kB'
 status 1
 ```
 
+### and KB MB GB are 1000's
+
+```cu
+(do (fa-fresh "g")
+    (fa-show (list "fallocate" "-l" "2KB" (fa-f "g")))
+    (fa-size "g")
+    (fa-show (list "fallocate" "-l" "1MB" (fa-f "g")))
+    (fa-size "g")
+    (fa-fresh "g")
+    ())
+```
+---
+```output
+stderr:
+status 0
+g 2000
+stderr:
+status 0
+g 1000000
+```
+
 ## the refusals
 
 ### a word that is no number: a sign, a space, no digits, too many

@@ -1893,6 +1893,16 @@
             (Opts flag "-r" "Reverse (with -p, assumes no offsets in input)")
             (Opts hidden (Opts flag "-a" ""))
             (Opts hidden (Opts flag "-p" ""))))))
+    ; -f is taken and does nothing, and busybox's usage leaves it out
+    (pair "blkdiscard"
+      (list
+        (Opts declare "blkdiscard" "[-o OFS] [-l LEN] [-s] DEVICE"
+          "Discard sectors on DEVICE"
+          (list
+            (Opts arg "-o" "OFS" "Byte offset into device")
+            (Opts arg "-l" "LEN" "Number of bytes to discard")
+            (Opts flag "-s" "Perform a secure discard")
+            (Opts hidden (Opts flag "-f" ""))))))
     (pair "fallocate"
       (list
         (Opts declare "fallocate" "[-o OFS] -l LEN FILE"
