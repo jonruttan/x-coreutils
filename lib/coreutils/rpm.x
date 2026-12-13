@@ -34,8 +34,8 @@
   file-set-times file-unlink file-write filter length map reverse set-first!
   str-make-raw string-append string=? sys-getgid sys-getuid sys-group-id
   sys-user-id vec-make vec-ref vec-set!)
-(import coreutils/tar tar-field tar-fill! tar-reader tar-resolve!)
-(import coreutils/text cu-fd-chunks cu-pad-right cu-run-part)
+(import coreutils/tar tar-field tar-fill! tar-reader tar-resolve! tar-rest)
+(import coreutils/text cu-fd-chunks cu-pad-right)
 
 ; the run ends: MSG said under the applet NAME's name, and the status 1
 (def %rp-die
@@ -226,18 +226,6 @@
           (%rp-die name (%str-concat (list "can't open '" file "': " (file-err-text fd))))
           (do (file-seek fd 96) (pair fd (tar-reader (cu-fd-chunks fd file)))))))))
 
-; what RD has not handed out yet, as a piece source
-(def %rp-rest
-  (fn (_ rd)
-    (def p (vec-ref rd 1))
-    (def at (if (null? (vec-ref rd 2)) 0 (vec-ref rd 2)))
-    (def held (list (if (null? p) #f (< at (rest p)))))
-    (fn (_ . how)
-      (if (pair? how) ((vec-ref rd 0) (first how))
-        (if (first held)
-          (do (set-first! held #f) (cu-run-part p at (rest p)))
-          ((vec-ref rd 0)))))))
-
 ; --- rpm2cpio ------------------------------------------------------------------------
 
 (def %TAG-NAME 1000)
@@ -274,7 +262,7 @@
     (def rd (rest o))
     (def pkg (%rp-headers "rpm2cpio" (if (null? file) "standard output" file) rd))
     (def c (%rp-str pkg %TAG-PAYLOADCOMPRESSOR 0))
-    (gz-unpack-to "rpm2cpio" (%rp-rest rd) 1
+    (gz-unpack-to "rpm2cpio" (tar-rest rd) 1
       (if (if (null? c) #f (string=? c "lzma")) (lit lzma) ()))))
 
 (def cu-rpm2cpio
@@ -420,7 +408,7 @@
     (def files (%rp-files pkg))
     (do (map (fn (_ f) (%rp-backup! pkg f)) files)
         (if (null? (%rp-str pkg %TAG-SOURCERPM 0)) () (Sys chdir "/"))
-        (let ((src (gz-unpacked-pieces "rpm" (%rp-rest rd))))
+        (let ((src (gz-unpacked-pieces "rpm" (tar-rest rd) ())))
           (guard (e (do (src (lit close)) (error e)))
             (do (cp-rpm-extract "rpm" src) (src (lit close)))))
         (map (fn (_ f) (%rp-own! pkg f)) files))))

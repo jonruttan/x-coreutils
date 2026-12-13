@@ -52,6 +52,7 @@ the work.  Applet parity is the other axis: see the README.
 | `dnsd` | -d -v -s -c -t -p -i | -d -v -s -c -t -p -i |  | 100% |
 | `dnsdomainname` |  | -s -i -d -f -v --domain --fqdn -F --file |  | - |
 | `dos2unix` | -u -d | -u -d |  | 100% |
+| `dpkg-deb` | -c -e -f -X -x | -c -e -f -X -x |  | 100% |
 | `du` | -a -H -L -d -c -l -s -x -h -m -k | -a -L -H -c -l -s -x -h -m -k -P -d |  | 100% |
 | `dumpleases` | -a -r -f -d --absolute --remaining --file --decimal | -a --absolute -r --remaining -d --decimal -f --file |  | 100% |
 | `echo` | -n -e -E | -n -e -E |  | 100% |

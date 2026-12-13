@@ -2866,6 +2866,16 @@
           "Output a cpio archive of the rpm file"
           (list))
         (lit none)))
+    (pair "dpkg-deb"
+      (list
+        (Opts declare "dpkg-deb" "[-cefxX] FILE [DIR]"
+          "Perform actions on Debian packages (.deb)\n\n\t-c\tList files\n\t-f\tPrint control fields\n\t-e\tExtract control files to DIR (default: ./DEBIAN)\n\t-x\tExtract files to DIR (no default)\n\t-X\tVerbose extract"
+          (list
+            (Opts hidden (Opts flag "-c" ""))
+            (Opts hidden (Opts flag "-e" ""))
+            (Opts hidden (Opts flag "-f" ""))
+            (Opts hidden (Opts flag "-X" ""))
+            (Opts hidden (Opts flag "-x" ""))))))
     (pair "ar"
       (list
         (Opts declare "ar" "x|p|t|r [-ov] ARCHIVE [FILE]..."

@@ -48,7 +48,7 @@
   str-make-raw string-append string=? substring sys-getcwd sys-group-id
   sys-group-name sys-user-id sys-user-name vec-build vec-ref vec-set!)
 (import coreutils/strings cu-range-number)
-(import coreutils/text cu-num-prefix cu-pad-left cu-pad-zero cu-pieces cu-run-text)
+(import coreutils/text cu-num-prefix cu-pad-left cu-pad-zero cu-pieces cu-run-part cu-run-text)
 
 (import x/core/doors ptr->int)
 (def %tar-c-memcpy ())
@@ -72,10 +72,13 @@
 (def %tar-addr (fn (_ s) (ptr->int (cu-str->ptr s))))
 (def tar-min (fn (_ a b) (if (< a b) a b)))
 
-; the run ends: MSG said under tar's name, and the status 1
-(def %tar-die (fn (_ msg) (Err raise (lit tar) (string-append "tar: " msg) ())))
+; the applet whose name the messages carry
+(def %tar-applet "tar")
 
-(def %tar-say (fn (_ msg) (file-write 2 (%str-concat (list "tar: " msg "\n")))))
+; the run ends: MSG said under the applet's name, and the status 1
+(def %tar-die (fn (_ msg) (Err raise (lit tar) (%str-concat (list %tar-applet ": " msg)) ())))
+
+(def %tar-say (fn (_ msg) (file-write 2 (%str-concat (list %tar-applet ": " msg "\n")))))
 
 ; the reason an io Err gives, after a failed call named OP on NAME
 (def tar-why
@@ -87,6 +90,18 @@
 ; where in it, and the bytes read in all.
 (def tar-reader
   (fn (_ src) (vec-build 4 (fn (_ i) (match ((= i 0) src) ((= i 3) 0) (#t ()))))))
+
+; what RD has not handed out yet, as a piece source
+(def tar-rest
+  (fn (_ rd)
+    (def p (vec-ref rd 1))
+    (def at (if (null? (vec-ref rd 2)) 0 (vec-ref rd 2)))
+    (def held (list (if (null? p) #f (< at (rest p)))))
+    (fn (_ . how)
+      (if (pair? how) ((vec-ref rd 0) (first how))
+        (if (first held)
+          (do (%set-first! held #f) (cu-run-part p at (rest p)))
+          ((vec-ref rd 0)))))))
 
 ; Up to N of the reader's bytes, each run of them handed to EACH as (ADDRESS
 ; COUNT): how many there were, short only at the end of the archive.
@@ -403,7 +418,9 @@
 
 ; The run's settings, in a vector: the action (list, extract or stdout), how
 ; verbose, the names to take and to leave, the components to strip, -k,
-; --overwrite, -o, --numeric-owner, whether permissions are restored, -m.
+; --overwrite, -o, --numeric-owner, whether permissions are restored, -m,
+; whether leading directories are made, and whether a name to take is matched
+; whole, as find_list_entry matches it.
 (def %tar-action (fn (_ t) (vec-ref t 0)))
 (def %tar-verbose (fn (_ t) (vec-ref t 1)))
 (def %tar-accept (fn (_ t) (vec-ref t 2)))
@@ -442,6 +459,7 @@
     (match
       ((%tar-list-match? (%tar-reject t) (tm-name m)) #f)
       ((null? (%tar-accept t)) #t)
+      ((vec-ref t 12) (pair? (filter (fn (_ p) (cu-glob? p (tm-name m))) (%tar-accept t))))
       (#t (%tar-list-match? (%tar-accept t) (tm-name m))))))
 
 ; NAME with N leading components gone, as --strip-components takes them; nil
@@ -468,8 +486,10 @@
     (match
       ((if (null? dst) #t (if (null? hard) #f (null? target))) (tar-skip! rd (tm-size m)))
       (#t
-        (do (let ((sl (tar-last-slash dst)))
-              (if (> sl 0) (cu-mkdir-p! (substring dst 0 sl)) ()))
+        (do (if (vec-ref t 11)
+              (let ((sl (tar-last-slash dst)))
+                (if (> sl 0) (cu-mkdir-p! (substring dst 0 sl)) ()))
+              ())
             (if (if (vec-ref t 5) #t (vec-ref t 6)) ()
               (if (= type 16384) () (%tar-unlink-old! dst target)))
             (if (if (null? target) #f (string=? target dst)) ()
@@ -603,6 +623,29 @@
       (if (if (> (byte-len n) 1) (= (byte-at n (- (byte-len n) 1)) #\/) #f)
         (vec-build 10 (fn (_ i) (if (= i 0) (substring n 0 (- (byte-len n) 1)) (vec-ref m i))))
         m))))
+
+; SRC's pieces, a tar archive inside another, read as dpkg-deb's sub-archive
+; reads it, said under NAME: with no flags, so no leading directory is made,
+; no old file removed and no time restored, and the owners and permissions
+; are given.  ACTION and VERBOSE as the run's settings take them; ACCEPT the
+; names taken whole, or nil for all.  The links held back are made at the end.
+(def tar-sub-read
+  (fn (_ name action verbose accept src)
+    (def t
+      (vec-build 13
+        (fn (_ i)
+          (match
+            ((= i 0) action) ((= i 1) verbose) ((= i 2) accept) ((= i 3) ()) ((= i 4) 0)
+            ((= i 5) #t) ((= i 9) #t) ((= i 12) #t)
+            (#t #f)))))
+    (do (set! %tar-applet name)
+        (set! %tar-warned #f)
+        (set! %tar-pending ())
+        (tar-resolve!)
+        (guard (e (do (set! %tar-applet "tar") (error e)))
+          (do (%tar-read-all t (tar-reader src))
+              (%tar-make-links!)
+              (set! %tar-applet "tar"))))))
 
 ; --- writing an archive ---------------------------------------------------------------
 
@@ -929,7 +972,7 @@
   (fn (_ o on file verbose accept reject strip stdin-thunk)
     (def root (= (cu-ptr-call %tar-c-getuid) 0))
     (def t
-      (vec-build 11
+      (vec-build 13
         (fn (_ i)
           (match
             ((= i 0) (match ((on "-O" "--to-stdout") (lit stdout)) ((on "-x" "--extract") (lit extract)) (#t (lit list))))
@@ -937,7 +980,9 @@
             ((= i 5) (on "-k" "--keep-old")) ((= i 6) (Opts on? o "--overwrite"))
             ((= i 7) (on "-o" "--no-same-owner")) ((= i 8) (Opts on? o "--numeric-owner"))
             ((= i 9) (if root (not (Opts on? o "--no-same-permissions")) #f))
-            (#t (not (on "-m" "--touch")))))))
+            ((= i 10) (not (on "-m" "--touch")))
+            ((= i 11) #t)
+            (#t #f)))))
     (def raw (cu-pieces file stdin-thunk))
     ; z, or data that begins with gzip's magic, is read through gunzip
     (def src (if (Err err? raw) raw
@@ -995,6 +1040,6 @@
 
 (provide coreutils/tar cu-tar cu-unsafe-prefix tar-all-pieces tar-copy-out! tar-field
   tar-fill! tar-find-str tar-last-slash tar-makedev tar-member? tar-min
-  tar-mkdir tar-mknod tar-printable tar-reader tar-resolve! tar-skip!
-  tar-str-bytes tar-verbose-line tar-why tc-block tc-put! tc-sub-run
+  tar-mkdir tar-mknod tar-printable tar-reader tar-resolve! tar-rest tar-skip!
+  tar-str-bytes tar-sub-read tar-verbose-line tar-why tc-block tc-put! tc-sub-run
   tc-write-header! tm-link tm-mode tm-name tm-size)

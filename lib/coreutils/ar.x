@@ -39,8 +39,11 @@
 (import coreutils/tar tar-copy-out! tar-fill! tar-reader tar-resolve! tar-skip! tar-why)
 (import coreutils/text cu-fd-chunks cu-pad-left cu-pad-right)
 
-; the run ends: MSG said under ar's name, and the status 1
-(def %arc-die (fn (_ msg) (Err raise (lit ar) (string-append "ar: " msg) ())))
+; the applet whose name the messages carry
+(def %arc-applet "ar")
+
+; the run ends: MSG said under the applet's name, and the status 1
+(def %arc-die (fn (_ msg) (Err raise (lit ar) (%str-concat (list %arc-applet ": " msg)) ())))
 
 ; FD opened on NAME with FLAGS, or the run ends as xopen ends it
 (def %arc-open
@@ -84,9 +87,17 @@
     (let ((s (str-make-raw n)))
       (if (< (tar-fill! rd s 0 n) n) (%arc-die "short read") s))))
 
-; The state of a read, in a vector: the long names (nil until //), and their
-; size.  The next member of RD, a vector of NAME MODE UID GID SIZE MTIME, or
-; nil at the end of the archive.
+; The state of a read, in a vector: the long names (nil until //), their
+; size, and whether they are read at all, as FEATURE_AR_LONG_FILENAMES reads
+; them.  NAME is the applet the messages are said under.
+(def ar-state
+  (fn (_ name long?)
+    (do (set! %arc-applet name)
+        (vec-build 3 (fn (_ i) (match ((= i 0) ()) ((= i 1) 0) (#t long?)))))))
+
+; The next member of RD, a vector of NAME MODE UID GID SIZE MTIME, or nil at
+; the end of the archive.  Without long names, a name starting with / that
+; is not the symbol table ends the run.
 (def %arc-header
   (fn (self rd st)
     (def h (str-make-raw 61))
@@ -99,6 +110,8 @@
             (match
               ((if (= (byte-at h b) 47) (= (byte-at h (+ b 1)) 32) #f)
                 (do (tar-skip! rd size) (self rd st)))
+              ((if (= (byte-at h b) 47) (not (vec-ref st 2)) #f)
+                (%arc-die "long filenames not supported"))
               ((if (= (byte-at h b) 47) (= (byte-at h (+ b 1)) 47) #f)
                 (do (vec-set! st 0 (%arc-read rd size)) (vec-set! st 1 size) (self rd st)))
               (#t (%arc-member h b size st))))
@@ -163,7 +176,7 @@
 ; others passed over.  ACT is list, extract or stdout.
 (def %arc-read-all
   (fn (_ rd act verbose restore files)
-    (def st (vec-build 2 (fn (_ i) (if (= i 0) () 0))))
+    (def st (ar-state "ar" #t))
     (def go
       (fn (self)
         (let ((m (%arc-header rd st)))
@@ -245,7 +258,7 @@
         fd))
     (def out (vec-build 2 (fn (_ i) (if (= i 0) out-fd 0))))
     (def rd (tar-reader (cu-fd-chunks fd archive)))
-    (def rst (vec-build 2 (fn (_ i) (if (= i 0) () 0))))
+    (def rst (ar-state "ar" #t))
     (def keep
       (fn (self)
         (let ((m (%arc-header rd rst)))
@@ -302,4 +315,7 @@
                   (file-close fd)
                   0)))))))
 
-(provide coreutils/ar cu-ar)
+(def ar-header (fn (_ rd st) (%arc-header rd st)))
+(def ar-magic! (fn (_ rd) (%arc-magic! rd)))
+
+(provide coreutils/ar ar-header ar-magic! ar-state cu-ar)

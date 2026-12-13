@@ -1104,15 +1104,17 @@
     (def t (%gz-payload name form))
     (%gz-run-guarded (fn (_) (%gz-work t (%gz-payload-src t src) fd (list 0))))))
 
-; SRC's pieces, unpacked as their magic tells them, as pieces: the magic is
-; checked here, where an error ends the caller's run under NAME, and a child
-; unpacks the rest into a pipe these are read from, as setup_unzip_on_fd's
-; transformer does.  The child exits on any error, a write to a pipe the
-; caller has closed included.  Closing the source waits for the child.
+; SRC's pieces, unpacked as pieces by a child into a pipe these are read
+; from, its errors said under NAME.  With FORM nil they are unpacked as their
+; magic tells them, the magic checked here, where an error ends the caller's
+; run, as setup_unzip_on_fd checks it; with a FORM the child unpacks them as
+; that and checks all, as fork_transformer's child does.  The child exits on
+; any error, a write to a pipe the caller has closed included.  Closing the
+; source waits for the child.
 (def gz-unpacked-pieces
-  (fn (_ name src)
-    (def t (%gz-payload name ()))
-    (def s (%gz-payload-src t src))
+  (fn (_ name src form)
+    (def t (%gz-payload name form))
+    (def s (if (null? form) (%gz-payload-src t src) src))
     (def p (sys-pipe))
     (def pid (sys-fork))
     (if (= pid 0)

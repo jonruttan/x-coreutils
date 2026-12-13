@@ -9663,6 +9663,48 @@ rpm2cpio: can't open '--nope': No such file or directory
 status 1
 ```
 
+### dpkg-deb -~
+
+```cu
+(run (list "dpkg-deb" "-~") "")
+```
+---
+```output
+stderr:
+dpkg-deb: unrecognized option: ~
+Usage: dpkg-deb [-cefxX] FILE [DIR]
+
+Perform actions on Debian packages (.deb)
+
+	-c	List files
+	-f	Print control fields
+	-e	Extract control files to DIR (default: ./DEBIAN)
+	-x	Extract files to DIR (no default)
+	-X	Verbose extract
+status 1
+```
+
+### dpkg-deb --nope
+
+```cu
+(run (list "dpkg-deb" "--nope") "")
+```
+---
+```output
+stderr:
+dpkg-deb: unrecognized option: nope
+Usage: dpkg-deb [-cefxX] FILE [DIR]
+
+Perform actions on Debian packages (.deb)
+
+	-c	List files
+	-f	Print control fields
+	-e	Extract control files to DIR (default: ./DEBIAN)
+	-x	Extract files to DIR (no default)
+	-X	Verbose extract
+status 1
+```
+
 ## the cleanup
 
 ### the scratch directory goes
