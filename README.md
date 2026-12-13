@@ -473,7 +473,7 @@ The applets tested there so far:
     lib/coreutils/chattr.x       chattr: a file's ext2 attributes removed, added or set, its version and project ID
     lib/coreutils/chrt.x         chrt: a process's scheduling policy and priority, shown and set through the kernel's calls
     lib/coreutils/cli.x          the option parse, cu-run, cu-main
-    lib/coreutils/cpio.x         cpio: newc archives listed, extracted, made and copied through
+    lib/coreutils/cpio.x         cpio: newc archives listed, extracted, made and copied through; rpm -i's extraction
     lib/coreutils/crypt.x        cryptpw and mkpasswd, and the pw_encrypt httpd's passwords go through, over x-lang's Crypt
     lib/coreutils/date.x         date, and the strftime it needs
     lib/coreutils/dc.x           dc: the arbitrary-precision stack calculator, on bc's numbers
@@ -553,7 +553,7 @@ The applets tested there so far:
     lib/coreutils/rdate.x        rdate: the time asked of a server by RFC 868, set and shown
     lib/coreutils/readdir.x      a directory's entries in readdir's order, . and .. kept, as iterate_on_dir walks them
     lib/coreutils/route.x        route: the routing tables shown, and routes added and deleted through the kernel's ioctls
-    lib/coreutils/rpm.x          rpm's queries and rpm2cpio: a package's header read, and its payload unpacked through gzip.x
+    lib/coreutils/rpm.x          rpm's queries, -i and rpm2cpio: a package's header read, and its payload unpacked through gzip.x
     lib/coreutils/run.x          the entry, coreutils/run: operands mean "be the applet"
     lib/coreutils/runparts.x     run-parts: a directory's scripts, in order
     lib/coreutils/sendmail.x     sendmail: a message on stdin sent by SMTP, -S or a -H helper, AUTH LOGIN or PLAIN

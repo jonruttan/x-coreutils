@@ -41,8 +41,9 @@
   cu-int->ptr cu-int->str cu-ptr-set! cu-stat-get cu-str->ptr cu-sweep-tick! file-close
   file-err-text file-open-err file-open-wronly file-set-times file-stat-full
   file-unlink file-write filter gz-word-bytes length reverse str-make-raw
-  string-append string=? substring vec-build vec-ref vec-set!)
-(import coreutils/text cu-pieces cu-run-join)
+  string-append string=? substring sys-close sys-exit sys-fork sys-pipe sys-wait
+  vec-build vec-ref vec-set!)
+(import coreutils/text cu-fd-chunks cu-pieces cu-run-join)
 
 (import x/codec/deflate)
 (import x/codec/inflate)
@@ -1057,7 +1058,7 @@
                   (if (pair? how) (src (first how))
                     (if (first again) (do (%set-first! again #f) p) (src))))))))))
 
-; --- rpm2cpio's payload ------------------------------------------------------------
+; --- an rpm's payload --------------------------------------------------------------
 
 ; (HEAD . SOURCE): SRC's first piece grown to N bytes, or all there are where
 ; fewer, and SRC handing it out first -- the magic is read from that piece alone
@@ -1076,24 +1077,54 @@
               (if (pair? how) (src (first how))
                 (if (first again) (do (%set-first! again #f) head) (src))))))))))
 
+; the run's settings for a payload unpacked under NAME: as FORM, or as its
+; magic tells it where FORM is nil
+(def %gz-payload
+  (fn (_ name form)
+    (vec-build 10
+      (fn (_ i)
+        (match
+          ((= i 0) name) ((= i 1) #t) ((= i 2) #t) ((= i 6) (null? form))
+          ((= i 7) (if (null? form) (lit gz) form)) ((= i 8) 0)
+          (#t #f))))))
+
+; SRC's first piece, grown to its magic, checked as setup_unzip_on_fd checks
+; it: fewer than its 2 bytes is cut short, and no magic it knows ends the run
+(def %gz-payload-src
+  (fn (_ t src)
+    (let ((g (%gz-gathered src 6)))
+      (do (when (if (vec-ref t 6) (< (rest (first g)) 2) #f) (%gz-end (vec-ref t 0) "short read"))
+          (%gz-checked t (rest g))))))
+
 ; SRC's pieces, an rpm's payload, unpacked to FD as rpm2cpio's
 ; setup_unzip_on_fd unpacks them, said under NAME: as FORM, or as their magic
-; tells them where FORM is nil, a payload of fewer than its 2 bytes cut short.
-; The status.
+; tells them where FORM is nil.  The status.
 (def gz-unpack-to
   (fn (_ name src fd form)
-    (def t
-      (vec-build 10
-        (fn (_ i)
-          (match
-            ((= i 0) name) ((= i 1) #t) ((= i 2) #t) ((= i 6) (null? form))
-            ((= i 7) (if (null? form) (lit gz) form)) ((= i 8) 0)
-            (#t #f)))))
-    (%gz-run-guarded
-      (fn (_)
-        (let ((g (%gz-gathered src 6)))
-          (do (when (if (null? form) (< (rest (first g)) 2) #f) (%gz-end name "short read"))
-              (%gz-work t (%gz-checked t (rest g)) fd (list 0))))))))
+    (def t (%gz-payload name form))
+    (%gz-run-guarded (fn (_) (%gz-work t (%gz-payload-src t src) fd (list 0))))))
+
+; SRC's pieces, unpacked as their magic tells them, as pieces: the magic is
+; checked here, where an error ends the caller's run under NAME, and a child
+; unpacks the rest into a pipe these are read from, as setup_unzip_on_fd's
+; transformer does.  The child exits on any error, a write to a pipe the
+; caller has closed included.  Closing the source waits for the child.
+(def gz-unpacked-pieces
+  (fn (_ name src)
+    (def t (%gz-payload name ()))
+    (def s (%gz-payload-src t src))
+    (def p (sys-pipe))
+    (def pid (sys-fork))
+    (if (= pid 0)
+      (do (sys-close (first p))
+          (sys-exit (guard (e 1) (%gz-run-guarded (fn (_) (%gz-work t s (rest p) (list 0)))))))
+      (do (sys-close (rest p))
+          (let ((c (cu-fd-chunks (first p) "-")))
+            (fn (_ . how)
+              (match
+                ((null? how) (c))
+                ((eq? (first how) (lit close)) (do (c (lit close)) (sys-wait pid)))
+                (#t (c (first how))))))))))
 
 (provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-sink
-  gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces gz-unpack-to)
+  gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces gz-unpack-to gz-unpacked-pieces)

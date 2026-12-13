@@ -32,14 +32,14 @@
 (import coreutils/find cu-glob?)
 (import coreutils/fs2 cu-mkdir-p!)
 (import coreutils/fs3 cu-dev-major cu-dev-minor)
-(import coreutils/prims append byte-at byte-len cal/ cu-err-label cu-int->str cu-nth
-  cu-nthrest cu-stat-get cu-sweep-lines cu-sweep-tick! cu-take file-chmod
+(import coreutils/prims append byte-at byte-len cal/ cu-err-label cu-hexs cu-int->str
+  cu-nth cu-nthrest cu-stat-get cu-sweep-lines cu-sweep-tick! cu-take file-chmod
   file-chown file-close file-err-text file-link file-lstat-file-type
-  file-lstat-full file-open-err file-readlink file-set-times file-stat-full
-  file-symlink file-unlink file-write file-write-run filter map reverse
-  str-make-raw string-append string=? substring sys-close sys-exit sys-fork
-  sys-getcwd sys-group-id sys-pipe sys-user-group sys-user-id sys-user-name
-  sys-wait vec-build vec-make vec-ref vec-set!)
+  file-lstat-full file-open-err file-readlink file-rename file-set-times
+  file-stat-full file-symlink file-unlink file-write file-write-run filter map
+  reverse str-make-raw string-append string=? substring sys-close sys-exit
+  sys-fork sys-getcwd sys-getpid sys-group-id sys-pipe sys-user-group sys-user-id
+  sys-user-name sys-wait vec-build vec-make vec-ref vec-set!)
 (import coreutils/sysinfo si-digits?)
 (import coreutils/tar tar-copy-out! tar-field tar-fill! tar-find-str tar-last-slash
   tar-makedev tar-member? tar-min tar-mkdir tar-mknod tar-printable tar-reader
@@ -47,9 +47,13 @@
   tm-mode tm-name tm-size)
 (import coreutils/text cu-fd-chunks cu-num-prefix cu-pad-zero cu-pieces)
 
-(def %cp-die (fn (_ msg) (Err raise (lit cpio) (string-append "cpio: " msg) ())))
+; the applet the messages are said under: cpio, or rpm extracting its payload
+(def %cp-applet "cpio")
 
-(def %cp-say (fn (_ msg) (file-write 2 (%str-concat (list "cpio: " msg "\n")))))
+(def %cp-die
+  (fn (_ msg) (Err raise (lit cpio) (%str-concat (list %cp-applet ": " msg)) ())))
+
+(def %cp-say (fn (_ msg) (file-write 2 (%str-concat (list %cp-applet ": " msg "\n")))))
 
 ; --- reading the archive -------------------------------------------------------
 
@@ -144,7 +148,10 @@
 ; --- making the members -------------------------------------------------------
 
 ; The run's settings, in a vector: the action (list, extract or stdout),
-; verbose, the names to take, -u, -d, -m.
+; verbose, the names to take, what is done with a name that is there
+; ((lit unlink) for -u, (lit newer) without it, nil for rpm's, which leaves
+; it to be replaced), -d, -m, and whether a file is written under a name of
+; its own and renamed over its own, as rpm's ARCHIVE_REPLACE_VIA_RENAME.
 (def %ct-action (fn (_ t) (vec-ref t 0)))
 
 ; member M is one the run takes
@@ -167,7 +174,10 @@
     (do (if (vec-ref t 4)
           (let ((sl (tar-last-slash dst))) (if (> sl 0) (cu-mkdir-p! (substring dst 0 sl)) ()))
           ())
-        (if (if (vec-ref t 3) (%cp-unlink-old! dst type hard) (%cp-newer-there? m dst type))
+        (if (match
+              ((eq? (vec-ref t 3) (lit unlink)) (%cp-unlink-old! dst type hard))
+              ((eq? (vec-ref t 3) (lit newer)) (%cp-newer-there? m dst type))
+              (#t #f))
           (tar-skip! rd (tm-size m))
           (if (null? hard) (%cp-make! t rd m dst type mode)
             (set! %cp-held-links (pair (pair #t (pair dst hard)) %cp-held-links)))))))
@@ -203,12 +213,18 @@
     (do
       (match
         ((= type 32768)
-          (let ((fd (File open dst (list (lit wronly) (lit creat) (lit excl)) (& mode 4095))))
-            (if (< fd 0)
-              (%cp-die (%str-concat (list "can't open '" dst "': " (file-err-text (file-open-err fd dst)))))
-              (let ((got (tar-copy-out! rd fd (tm-size m))))
-                (do (file-close fd)
-                    (if (< got (tm-size m)) (%cp-die "short read") ()))))))
+          (let ((at (if (vec-ref t 6) (%str-concat (list dst ";" (cu-hexs (sys-getpid)))) dst)))
+            (let ((fd (File open at (list (lit wronly) (lit creat) (lit excl)) (& mode 4095))))
+              (if (< fd 0)
+                (%cp-die (%str-concat (list "can't open '" at "': " (file-err-text (file-open-err fd at)))))
+                (let ((got (tar-copy-out! rd fd (tm-size m))))
+                  (do (file-close fd)
+                      (if (< got (tm-size m)) (%cp-die "short read") ())
+                      (if (string=? at dst) ()
+                        ; a refused rename raises its error
+                        (guard (e (%cp-die (%str-concat (list "can't move '" at "' to '" dst "': "
+                                                              (file-err-text e)))))
+                          (file-rename at dst)))))))))
         ((= type 16384)
           (if (< (Sys %sign-fold (tar-mkdir dst (& mode 4095))) 0)
             (let ((why (tar-why (lit mkdir) dst)))
@@ -525,11 +541,12 @@
 (def %cp-extract-run
   (fn (_ o on owner src accept action)
     (def t
-      (vec-build 6
+      (vec-build 7
         (fn (_ i)
           (match
             ((= i 0) action) ((= i 1) (on "-v" "--verbose")) ((= i 2) accept)
-            ((= i 3) (Opts on? o "-u")) ((= i 4) (Opts on? o "-d")) (#t (Opts on? o "-m"))))))
+            ((= i 3) (if (Opts on? o "-u") (lit unlink) (lit newer)))
+            ((= i 4) (Opts on? o "-d")) ((= i 5) (Opts on? o "-m")) (#t #f)))))
     (let ((blocks (%cp-read-all t (tar-reader src) owner)))
       (do (src (lit close))
           (%cp-make-links!)
@@ -561,4 +578,22 @@
                                    (lit extract)))))
                         (do (Sys chdir home) (sys-wait pid) r)))))))))))
 
-(provide coreutils/cpio cu-cpio)
+; SRC's pieces, a cpio archive, extracted as rpm's extract_cpio extracts its
+; payload, said under NAME: every member, its time kept, its leading
+; directories made, a file written under NAME;PID and renamed over the one
+; there.  The links data_extract_all holds back -- hard links, and symlinks to
+; an absolute path or through .. -- are not made, as rpm never makes them.
+(def cp-rpm-extract
+  (fn (_ name src)
+    (def t
+      (vec-build 7
+        (fn (_ i) (match ((= i 0) (lit extract)) ((= i 3) ()) ((= i 2) ()) ((= i 1) #f) (#t #t)))))
+    (do (set! %cp-held-links ())
+        (set! %cp-applet name)
+        (tar-resolve!)
+        (guard (e (do (set! %cp-applet "cpio") (error e)))
+          (do (%cp-read-all t (tar-reader src) (pair -1 -1))
+              (set! %cp-applet "cpio")
+              (set! %cp-held-links ()))))))
+
+(provide coreutils/cpio cp-rpm-extract cu-cpio)
