@@ -20,6 +20,7 @@ line:
     base64
     bc
     basename
+    blkdiscard
     brctl
     bunzip2
     bzcat
@@ -403,6 +404,7 @@ The applets tested there so far:
 
 - `arp`
 - `arping`
+- `blkdiscard`
 - `brctl`
 - `chattr`
 - `chrt`
@@ -463,6 +465,7 @@ The applets tested there so far:
     lib/coreutils/base32.x       base32: five bytes to eight characters, and back
     lib/coreutils/bc.x           bc: the arbitrary-precision calculator language, read a statement at a time and run
     lib/coreutils/bcnum.x        bc's numbers and their printing, which bc and dc share
+    lib/coreutils/blkdiscard.x   blkdiscard: a block device's sectors discarded by BLKDISCARD or BLKSECDISCARD
     lib/coreutils/brctl.x        brctl: bridges made and joined through the SIOCBR ioctls, set and shown through /sys/class/net
     lib/coreutils/cal.x          cal: a month or a year, Julian to 1752
     lib/coreutils/chattr.x       chattr: a file's ext2 attributes removed, added or set, its version and project ID

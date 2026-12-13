@@ -16,6 +16,7 @@
 (import coreutils/ascii cu-ascii cu-crc32 cu-uuidgen)
 (import coreutils/base32 cu-base32)
 (import coreutils/bc cu-bc)
+(import coreutils/blkdiscard cu-blkdiscard)
 (import coreutils/bcnum bn-abs bn-add bn-at bn-big% bn-big* bn-big+ bn-big-
   bn-big/ bn-big< bn-big= bn-char! bn-cmp bn-col bn-col! bn-cut bn-die
   bn-digits bn-div bn-divmod bn-emit! bn-flush! bn-int? bn-isqrt bn-line-len
