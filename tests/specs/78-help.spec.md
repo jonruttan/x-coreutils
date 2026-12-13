@@ -4369,6 +4369,26 @@ stderr:
 status 0
 ```
 
+### dpkg-deb
+
+```cu
+(run (list "dpkg-deb" "--help") "")
+```
+---
+```output
+Usage: dpkg-deb [-cefxX] FILE [DIR]|
+|
+Perform actions on Debian packages (.deb)|
+|
+	-c	List files|
+	-f	Print control fields|
+	-e	Extract control files to DIR (default: ./DEBIAN)|
+	-x	Extract files to DIR (no default)|
+	-X	Verbose extract|
+stderr:
+status 0
+```
+
 ## the cleanup
 
 ### the scratch directory goes

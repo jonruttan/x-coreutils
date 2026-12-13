@@ -53,6 +53,7 @@ line:
     dnsd
     dnsdomainname
     dos2unix
+    dpkg-deb
     du
     dumpleases
     echo
@@ -483,6 +484,7 @@ The applets tested there so far:
     lib/coreutils/dmesg.x        dmesg: the kernel's ring, through klogctl, printed or cleared
     lib/coreutils/dns.x          nslookup: busybox's DNS client, its queries and replies in x
     lib/coreutils/dnsd.x         dnsd: busybox's small static DNS server, A and PTR from a config file
+    lib/coreutils/dpkgdeb.x      dpkg-deb: a .deb's control and data listed and unpacked through tar.x, ar.x and gzip.x
     lib/coreutils/dump.x         busybox's dump engine: hexdump's format language, blocks, * lines
     lib/coreutils/dumpleases.x   dumpleases: the leases of a udhcpd lease file, time left or when each ends
     lib/coreutils/ed.x           ed: busybox's line editor, its commands read from standard input

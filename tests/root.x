@@ -187,6 +187,7 @@
 (import coreutils/rdate cu-rdate)
 (import coreutils/route cu-route rt-show4)
 (import coreutils/rpm cu-rpm cu-rpm2cpio)
+(import coreutils/dpkgdeb cu-dpkg-deb)
 (import coreutils/runparts cu-run-parts)
 (import coreutils/sendmail cu-sendmail sm-atoi sm-helper-check sm-helper-pid!
   sm-space?)
