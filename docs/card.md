@@ -137,6 +137,7 @@ printf abc | x -l coreutils -- uuencode f | head -1 -> begin 644 f
 | `lzma` `unlzma` `lzcat`                  | decompress only                |
 | `xz` `unxz` `xzcat`                      | decompress only                |
 | `tar` `cpio` `unzip`                     | archives                       |
+| `rpm` `rpm2cpio`                         | a package queried; its cpio    |
 | `cryptpw` `mkpasswd` `uuidgen`           | password hashes; an id         |
 
 ## Processes

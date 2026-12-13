@@ -4333,6 +4333,42 @@ stderr:
 status 2
 ```
 
+### rpm
+
+```cu
+(run (list "rpm" "--help") "")
+```
+---
+```output
+Usage: rpm -i PACKAGE.rpm; rpm -qp[ildc] PACKAGE.rpm|
+|
+Manipulate RPM packages|
+|
+Commands:|
+	-i	Install package|
+	-qp	Query package|
+	-qpi	Show information|
+	-qpl	List contents|
+	-qpd	List documents|
+	-qpc	List config files|
+stderr:
+status 0
+```
+
+### rpm2cpio
+
+```cu
+(run (list "rpm2cpio" "--help") "")
+```
+---
+```output
+Usage: rpm2cpio PACKAGE.rpm|
+|
+Output a cpio archive of the rpm file|
+stderr:
+status 0
+```
+
 ## the cleanup
 
 ### the scratch directory goes

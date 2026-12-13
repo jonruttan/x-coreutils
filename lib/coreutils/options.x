@@ -2839,6 +2839,23 @@
             (Opts hidden (Opts flag "-e" ""))
             (Opts hidden (Opts arg "-A" "inet[6]" ""))))
         (lit leading)))
+    (pair "rpm"
+      (list
+        (Opts declare "rpm" "-i PACKAGE.rpm; rpm -qp[ildc] PACKAGE.rpm"
+          "Manipulate RPM packages\n\nCommands:\n\t-i\tInstall package\n\t-qp\tQuery package\n\t-qpi\tShow information\n\t-qpl\tList contents\n\t-qpd\tList documents\n\t-qpc\tList config files"
+          (list
+            (Opts hidden (Opts flag "-i" ""))
+            (Opts hidden (Opts flag "-q" ""))
+            (Opts hidden (Opts flag "-p" ""))
+            (Opts hidden (Opts flag "-l" ""))
+            (Opts hidden (Opts flag "-d" ""))
+            (Opts hidden (Opts flag "-c" ""))))))
+    (pair "rpm2cpio"
+      (list
+        (Opts declare "rpm2cpio" "PACKAGE.rpm"
+          "Output a cpio archive of the rpm file"
+          (list))
+        (lit none)))
     (pair "ar"
       (list
         (Opts declare "ar" "x|p|t|r [-ov] ARCHIVE [FILE]..."

@@ -9593,6 +9593,76 @@ stderr:
 status 2
 ```
 
+### rpm -~
+
+```cu
+(run (list "rpm" "-~") "")
+```
+---
+```output
+stderr:
+rpm: unrecognized option: ~
+Usage: rpm -i PACKAGE.rpm; rpm -qp[ildc] PACKAGE.rpm
+
+Manipulate RPM packages
+
+Commands:
+	-i	Install package
+	-qp	Query package
+	-qpi	Show information
+	-qpl	List contents
+	-qpd	List documents
+	-qpc	List config files
+status 1
+```
+
+### rpm --nope
+
+```cu
+(run (list "rpm" "--nope") "")
+```
+---
+```output
+stderr:
+rpm: unrecognized option: -
+Usage: rpm -i PACKAGE.rpm; rpm -qp[ildc] PACKAGE.rpm
+
+Manipulate RPM packages
+
+Commands:
+	-i	Install package
+	-qp	Query package
+	-qpi	Show information
+	-qpl	List contents
+	-qpd	List documents
+	-qpc	List config files
+status 1
+```
+
+### rpm2cpio -~: a name, as no option is read
+
+```cu
+(run (list "rpm2cpio" "-~") "")
+```
+---
+```output
+stderr:
+rpm2cpio: can't open '-~': No such file or directory
+status 1
+```
+
+### rpm2cpio --nope: a name, as no option is read
+
+```cu
+(run (list "rpm2cpio" "--nope") "")
+```
+---
+```output
+stderr:
+rpm2cpio: can't open '--nope': No such file or directory
+status 1
+```
+
 ## the cleanup
 
 ### the scratch directory goes
