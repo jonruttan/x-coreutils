@@ -9705,6 +9705,81 @@ Perform actions on Debian packages (.deb)
 status 1
 ```
 
+### dpkg -~
+
+```cu
+(run (list "dpkg" "-~") "")
+```
+---
+```output
+stderr:
+dpkg: unrecognized option: ~
+Usage: dpkg [-ilCPru] [-F OPT] PACKAGE
+
+Install, remove and manage Debian packages
+
+	-i,--install	Install the package
+	-l,--list	List of installed packages
+	--configure	Configure an unpackaged package
+	-P,--purge	Purge all files of a package
+	-r,--remove	Remove all but the configuration files for a package
+	--unpack	Unpack a package, but don't configure it
+	--force-depends	Ignore dependency problems
+	--force-confnew	Overwrite existing config files when installing
+	--force-confold	Keep old config files when installing
+status 1
+```
+
+### dpkg --nope
+
+```cu
+(run (list "dpkg" "--nope") "")
+```
+---
+```output
+stderr:
+dpkg: unrecognized option: nope
+Usage: dpkg [-ilCPru] [-F OPT] PACKAGE
+
+Install, remove and manage Debian packages
+
+	-i,--install	Install the package
+	-l,--list	List of installed packages
+	--configure	Configure an unpackaged package
+	-P,--purge	Purge all files of a package
+	-r,--remove	Remove all but the configuration files for a package
+	--unpack	Unpack a package, but don't configure it
+	--force-depends	Ignore dependency problems
+	--force-confnew	Overwrite existing config files when installing
+	--force-confold	Keep old config files when installing
+status 1
+```
+
+### dpkg -F
+
+```cu
+(run (list "dpkg" "-F") "")
+```
+---
+```output
+stderr:
+dpkg: option requires an argument: F
+Usage: dpkg [-ilCPru] [-F OPT] PACKAGE
+
+Install, remove and manage Debian packages
+
+	-i,--install	Install the package
+	-l,--list	List of installed packages
+	--configure	Configure an unpackaged package
+	-P,--purge	Purge all files of a package
+	-r,--remove	Remove all but the configuration files for a package
+	--unpack	Unpack a package, but don't configure it
+	--force-depends	Ignore dependency problems
+	--force-confnew	Overwrite existing config files when installing
+	--force-confold	Keep old config files when installing
+status 1
+```
+
 ## the cleanup
 
 ### the scratch directory goes
