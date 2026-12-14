@@ -25,6 +25,7 @@
     (list "rpm" (%letters "iqpldc"))
     (list "rpm2cpio" ())
     (list "dpkg-deb" (%letters "cefXx"))
+    (list "dpkg" (append (%letters "ilCPruF") (list "--install" "--list" "--configure" "--purge" "--remove" "--unpack" "--force" "--force-depends" "--force-confnew" "--force-confold")))
     (list "arp" (%letters "adsvniDApH"))
     (list "arping" (%letters "fqbDUAcwIs"))
     (list "nameif" (%letters "sc"))
