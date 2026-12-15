@@ -1903,6 +1903,29 @@
             (Opts arg "-l" "LEN" "Number of bytes to discard")
             (Opts flag "-s" "Perform a secure discard")
             (Opts hidden (Opts flag "-f" ""))))))
+    ; read by hand: one --name of bdcmd_names; --getsize is taken, and
+    ; busybox's usage leaves it out
+    (pair "blockdev"
+      (list
+        (Opts declare "blockdev" "OPTION BLOCKDEV" ()
+          (append
+            (list
+              (Opts text "\t--setro\t\tSet ro")
+              (Opts text "\t--setrw\t\tSet rw")
+              (Opts text "\t--getro\t\tGet ro")
+              (Opts text "\t--getss\t\tGet sector size")
+              (Opts text "\t--getbsz\tGet block size")
+              (Opts text "\t--setbsz BYTES\tSet block size")
+              (Opts text "\t--getsz\t\tGet device size in 512-byte sectors")
+              (Opts text "\t--getsize64\tGet device size in bytes")
+              (Opts text "\t--getra\t\tGet readahead in 512-byte sectors")
+              (Opts text "\t--setra SECTORS\tSet readahead")
+              (Opts text "\t--flushbufs\tFlush buffers")
+              (Opts text "\t--rereadpt\tReread partition table"))
+            (%cu-hidden-flags (list "--setro" "--setrw" "--getro" "--getss" "--getbsz" "--getsz" "--getsize"
+                                    "--getsize64" "--getra" "--flushbufs" "--rereadpt"))
+            (%cu-hidden-args (list "--setbsz" "--setra"))))
+        (lit none)))
     (pair "fallocate"
       (list
         (Opts declare "fallocate" "[-o OFS] -l LEN FILE"

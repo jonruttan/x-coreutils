@@ -20,6 +20,7 @@ the work.  Applet parity is the other axis: see the README.
 | `basename` | -s | -s |  | 100% |
 | `bc` | -s -q -l -w | -w -v -s -q -l -i --warn --version --standard --quiet --mathlib --interactive |  | 100% |
 | `blkdiscard` | -o -l -s -f | -o -l -s -f |  | 100% |
+| `blockdev` | --setro --setrw --getro --getss --getbsz --setbsz --getsz --getsize --getsize64 --getra --setra --flushbufs --rereadpt | --setro --setrw --getro --getss --getbsz --getsz --getsize --getsize64 --getra --flushbufs --rereadpt --setbsz --setra |  | 100% |
 | `brctl` |  |  |  | - |
 | `bunzip2` | -c -f -k -t | -c -f -k -v -q -d -t |  | 100% |
 | `bzcat` |  | -c -f -k -v -q -d -t |  | - |

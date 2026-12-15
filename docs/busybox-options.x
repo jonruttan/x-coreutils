@@ -76,6 +76,8 @@
     (list "date" (append (%letters "udDsrRI") (list "+FMT")))
     (list "bc" (%letters "sqlw"))
     (list "blkdiscard" (%letters "olsf"))
+    (list "blockdev" (list "--setro" "--setrw" "--getro" "--getss" "--getbsz" "--setbsz" "--getsz" "--getsize"
+                           "--getsize64" "--getra" "--setra" "--flushbufs" "--rereadpt"))
     (list "dc" (%letters "xef"))
     (list "dd" (list "if=" "of=" "bs=" "ibs=" "obs=" "count=" "skip=" "seek="
                      "conv=" "status=" "iflag=" "oflag="))
