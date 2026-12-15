@@ -6,7 +6,7 @@
 ; @copyright 2026 Jon Ruttan
 ; @license MIT No Attribution (MIT-0)
 ;
-; The requests fstrim, fsfreeze, chattr, lsattr and blkdiscard make, by
+; The requests fstrim, fsfreeze, chattr, lsattr, blkdiscard and blockdev make, by
 ; their _IO, _IOR, _IOW and _IOWR encodings in <linux/fs.h>, and the one
 ; door they go through: the ioctl syscall, as ioctl is variadic.  Darwin
 ; has none of these; there each answers ENOTTY, the errno a file system
@@ -27,6 +27,19 @@
 (def cu-blk-discard 0x1277)
 (def cu-blk-secdiscard 0x127D)
 (def cu-blk-getsize64 (if (= %word-size 8) 0x80081272 0x80041272))
+
+; blockdev's: _IO(0x12, 93) through _IO(0x12, 99) in turn,
+; _IO(0x12, 104), _IOR(0x12, 112, size_t), _IOW(0x12, 113, size_t)
+(def cu-blk-roset 0x125D)
+(def cu-blk-roget 0x125E)
+(def cu-blk-rrpart 0x125F)
+(def cu-blk-getsize 0x1260)
+(def cu-blk-flsbuf 0x1261)
+(def cu-blk-raset 0x1262)
+(def cu-blk-raget 0x1263)
+(def cu-blk-sszget 0x1268)
+(def cu-blk-bszget (if (= %word-size 8) 0x80081270 0x80041270))
+(def cu-blk-bszset (if (= %word-size 8) 0x40081271 0x40041271))
 
 ; _IOR('f', 1, long), _IOW('f', 2, long), _IOR('v', 1, long),
 ; _IOW('v', 2, long): the size field is a long's, the platform's word

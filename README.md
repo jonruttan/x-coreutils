@@ -21,6 +21,7 @@ line:
     bc
     basename
     blkdiscard
+    blockdev
     brctl
     bunzip2
     bzcat
@@ -409,6 +410,7 @@ The applets tested there so far:
 - `arp`
 - `arping`
 - `blkdiscard`
+- `blockdev`
 - `brctl`
 - `chattr`
 - `chrt`
@@ -470,6 +472,7 @@ The applets tested there so far:
     lib/coreutils/bc.x           bc: the arbitrary-precision calculator language, read a statement at a time and run
     lib/coreutils/bcnum.x        bc's numbers and their printing, which bc and dc share
     lib/coreutils/blkdiscard.x   blkdiscard: a block device's sectors discarded by BLKDISCARD or BLKSECDISCARD
+    lib/coreutils/blockdev.x     blockdev: a block device's read-only flag, sizes and readahead, each ioctl by its name
     lib/coreutils/brctl.x        brctl: bridges made and joined through the SIOCBR ioctls, set and shown through /sys/class/net
     lib/coreutils/cal.x          cal: a month or a year, Julian to 1752
     lib/coreutils/chattr.x       chattr: a file's ext2 attributes removed, added or set, its version and project ID
@@ -501,7 +504,7 @@ The applets tested there so far:
     lib/coreutils/fs2.x          touch pwd install mktemp cmp
     lib/coreutils/fs3.x          stat du dd truncate unlink shred timeout usleep tty nohup
     lib/coreutils/fsfreeze.x     fsfreeze: FIFREEZE or FITHAW on MOUNTPOINT, --freeze or --unfreeze
-    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim, fsfreeze, chattr and lsattr make, through the ioctl syscall
+    lib/coreutils/fsioctl.x      the <linux/fs.h> requests fstrim, fsfreeze, chattr, lsattr, blkdiscard and blockdev make, through the ioctl syscall
     lib/coreutils/fstrim.x       fstrim: FITRIM on MOUNTPOINT over -o -l -m, the bytes discarded under -v
     lib/coreutils/ftp.x          ftpget, ftpput and wget's ftp:// urls: busybox's FTP over a passive data connection
     lib/coreutils/ftpd.x         ftpd: busybox's FTP server, one connection on stdin, PASV, EPSV or PORT
