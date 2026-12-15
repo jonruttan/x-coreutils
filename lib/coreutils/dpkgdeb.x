@@ -72,28 +72,29 @@
     (let ((p (src)))
       (if (if (Err err? p) #t (= (rest p) 0)) () (self src)))))
 
-; The members of FILE's archive on FD, those in TAKE read as tar under
-; ACTION, VERBOSE and the names NAMES.
-(def %db-members
-  (fn (_ fd file take action verbose names)
-    (def st (ar-state "dpkg-deb" #f))
+; The members of FILE's archive on FD, read as dpkg's and dpkg-deb's
+; sub-archives are read and said under NAME: those in TAKE handed to READ as
+; tar's pieces, the rest passed over.
+(def deb-members
+  (fn (_ name fd file take read)
+    (def st (ar-state name #f))
     (def go
       (fn (self rd base)
         (let ((m (ar-header rd st)))
           (if (null? m) ()
-            (let ((name (vec-ref m 0)) (size (vec-ref m 4)))
+            (let ((member (vec-ref m 0)) (size (vec-ref m 4)))
               (match
-                ((not (pair? (filter (fn (_ n) (string=? n name)) take)))
+                ((not (pair? (filter (fn (_ n) (string=? n member)) take)))
                   (do (tar-skip! rd size) (self rd base)))
-                ((eq? (%db-form name) (lit tar))
+                ((eq? (%db-form member) (lit tar))
                   (let ((end (+ base (+ (vec-ref rd 3) size))))
-                    (do (tar-sub-read "dpkg-deb" action verbose names (tar-rest rd))
+                    (do (read (tar-rest rd))
                         (if (< (file-seek fd end) 0) ()
                           (self (tar-reader (cu-fd-chunks fd file)) end)))))
                 (#t
-                  (let ((src (gz-unpacked-pieces "dpkg-deb" (tar-rest rd) (%db-form name))))
+                  (let ((src (gz-unpacked-pieces name (tar-rest rd) (%db-form member))))
                     (guard (e (do (src (lit close)) (error e)))
-                      (do (tar-sub-read "dpkg-deb" action verbose names src)
+                      (do (read src)
                           (%db-drain src)
                           (src (lit close))))))))))))
     (let ((rd (tar-reader (cu-fd-chunks fd file))))
@@ -117,7 +118,8 @@
                                             (tar-why (lit chdir) dir))))
                 ())))
         (guard (e (do (Sys chdir home) (error e)))
-          (%db-members fd file take action verbose names))
+          (deb-members "dpkg-deb" fd file take
+            (fn (_ src) (tar-sub-read "dpkg-deb" action verbose names src))))
         (Sys chdir home)
         (if (= fd 0) () (file-close fd))
         0)))
@@ -149,4 +151,4 @@
                   (if (null? dir) (cu-usage "dpkg-deb") (%db-unpack file dir %db-data (lit extract) 0 ())))
                 (#t (%db-unpack file dir %db-data (lit list) 0 ()))))))))))
 
-(provide coreutils/dpkgdeb cu-dpkg-deb)
+(provide coreutils/dpkgdeb cu-dpkg-deb deb-members)

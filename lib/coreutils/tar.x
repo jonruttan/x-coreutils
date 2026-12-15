@@ -416,11 +416,12 @@
 
 ; --- making the members --------------------------------------------------------------
 
-; The run's settings, in a vector: the action (list, extract or stdout), how
-; verbose, the names to take and to leave, the components to strip, -k,
-; --overwrite, -o, --numeric-owner, whether permissions are restored, -m,
-; whether leading directories are made, and whether a name to take is matched
-; whole, as find_list_entry matches it.
+; The run's settings, in a vector: the action (list, extract or stdout, or a
+; function each member and the reader are handed to, which reads its data or
+; passes over it), how verbose, the names to take and to leave, the
+; components to strip, -k, --overwrite, -o, --numeric-owner, whether
+; permissions are restored, -m, whether leading directories are made, and
+; whether a name to take is matched whole, as find_list_entry matches it.
 (def %tar-action (fn (_ t) (vec-ref t 0)))
 (def %tar-verbose (fn (_ t) (vec-ref t 1)))
 (def %tar-accept (fn (_ t) (vec-ref t 2)))
@@ -606,6 +607,7 @@
                     (#t ()))
                   (let ((m2 (%tar-trim m)))
                     (do (match
+                          ((not (symbol? (%tar-action t))) ((%tar-action t) m2 rd))
                           ((eq? (%tar-action t) (lit extract)) (%tar-extract! t rd m2))
                           ((eq? (%tar-action t) (lit stdout))
                             (if (= (& (tm-mode m2) 61440) 32768) (tar-copy-out! rd 1 (tm-size m2))
@@ -646,6 +648,36 @@
           (do (%tar-read-all t (tar-reader src))
               (%tar-make-links!)
               (set! %tar-applet "tar"))))))
+
+; SRC's pieces, a tar archive inside a .deb, read as dpkg reads its
+; sub-archives, said under NAME: each member, its trailing / gone, handed
+; with the reader to EACH, which reads its data or passes over it.  The
+; links held back are made once the members are, as dpkg makes them.
+(def tar-sub-each
+  (fn (_ name src each)
+    (def t
+      (vec-build 13
+        (fn (_ i) (match ((= i 0) each) ((= i 1) 0) ((= i 2) ()) ((= i 3) ()) ((= i 4) 0) (#t #f)))))
+    (do (set! %tar-applet name)
+        (set! %tar-warned #f)
+        (set! %tar-pending ())
+        (tar-resolve!)
+        (guard (e (do (set! %tar-applet "tar") (set! %tar-pending ()) (error e)))
+          (do (%tar-read-all t (tar-reader src))
+              (%tar-make-links!)
+              (set! %tar-applet "tar"))))))
+
+; member M made at DST, its data read from RD, as dpkg's sub-archive makes
+; it: no leading directory, the old file removed first where UNLINK, the
+; owners and permissions given and no time restored
+(def tar-sub-make!
+  (fn (_ m rd dst unlink)
+    (def t
+      (vec-build 13
+        (fn (_ i)
+          (match ((= i 0) (lit extract)) ((= i 1) 0) ((= i 2) ()) ((= i 3) ()) ((= i 4) 0)
+                 ((= i 5) (not unlink)) ((= i 9) #t) (#t #f)))))
+    (%tar-extract! t rd (vec-build 10 (fn (_ i) (if (= i 0) dst (vec-ref m i)))))))
 
 ; --- writing an archive ---------------------------------------------------------------
 
@@ -1041,5 +1073,6 @@
 (provide coreutils/tar cu-tar cu-unsafe-prefix tar-all-pieces tar-copy-out! tar-field
   tar-fill! tar-find-str tar-last-slash tar-makedev tar-member? tar-min
   tar-mkdir tar-mknod tar-printable tar-reader tar-resolve! tar-rest tar-skip!
-  tar-str-bytes tar-sub-read tar-verbose-line tar-why tc-block tc-put! tc-sub-run
+  tar-str-bytes tar-sub-each tar-sub-make! tar-sub-read tar-verbose-line tar-why tc-block
+  tc-put! tc-sub-run
   tc-write-header! tm-link tm-mode tm-name tm-size)

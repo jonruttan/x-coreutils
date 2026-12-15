@@ -2881,7 +2881,10 @@
         (Opts declare "dpkg" "[-ilCPru] [-F OPT] PACKAGE"
           "Install, remove and manage Debian packages\n\n\t-i,--install\tInstall the package\n\t-l,--list\tList of installed packages\n\t--configure\tConfigure an unpackaged package\n\t-P,--purge\tPurge all files of a package\n\t-r,--remove\tRemove all but the configuration files for a package\n\t--unpack\tUnpack a package, but don't configure it\n\t--force-depends\tIgnore dependency problems\n\t--force-confnew\tOverwrite existing config files when installing\n\t--force-confold\tKeep old config files when installing"
           (list
+            (Opts hidden (Opts flag "-i" "--install" ""))
             (Opts hidden (Opts flag "-l" "--list" ""))
+            (Opts hidden (Opts flag "-C" "--configure" ""))
+            (Opts hidden (Opts flag "-u" "--unpack" ""))
             (Opts hidden (Opts arg "-F" "--force" "OPT" ""))
             (Opts hidden (Opts flag "--force-depends" ""))
             (Opts hidden (Opts flag "--force-confnew" ""))
