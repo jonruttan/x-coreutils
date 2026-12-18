@@ -223,15 +223,19 @@ accepted, unlink was called on a directory, and it failed.
 ---
     11intact
 
-### cp -p keeps the mode; a plain copy takes the default
+### cp -p keeps the mode; a plain copy takes the source's; a file that was there keeps its own
 
 ```cu
-(do (cu-run (list "cp" "-p" "/tmp/x-cu-fs/f.txt" "/tmp/x-cu-fs/kept") "") (display (cu-run (list "stat" "-c" "%a" "/tmp/x-cu-fs/kept") "")) (cu-run (list "cp" "/tmp/x-cu-fs/f.txt" "/tmp/x-cu-fs/plain") "") (display (cu-run (list "stat" "-c" "%a" "/tmp/x-cu-fs/plain") "")))
+(do (cu-run (list "cp" "-p" "/tmp/x-cu-fs/f.txt" "/tmp/x-cu-fs/kept") "") (display (cu-run (list "stat" "-c" "%a" "/tmp/x-cu-fs/kept") "")) (cu-run (list "cp" "/tmp/x-cu-fs/f.txt" "/tmp/x-cu-fs/plain") "") (display (cu-run (list "stat" "-c" "%a" "/tmp/x-cu-fs/plain") ""))
+    (proc-run (list "/bin/sh" "-c" "printf z > /tmp/x-cu-fs/own && chmod 600 /tmp/x-cu-fs/own"))
+    (cu-run (list "cp" "/tmp/x-cu-fs/f.txt" "/tmp/x-cu-fs/own") "")
+    (display (cu-run (list "stat" "-c" "%a" "/tmp/x-cu-fs/own") "")))
 ```
 ---
 ```output
 741
-0644
+0741
+0600
 0
 ```
 
