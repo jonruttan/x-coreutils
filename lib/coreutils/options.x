@@ -1786,6 +1786,7 @@
             (Opts arg "-I" "STR" "Replace STR within PROG ARGS with input line")
             (Opts arg "-n" "N" "Pass no more than N args to PROG")
             (Opts arg "-s" "N" "Pass command line of no more than N bytes")
+            (Opts arg "-P" "N" "Run up to N PROGs in parallel")
             (Opts flag "-x" "Exit if size is exceeded"))
           (pair (lit column) 16))
         (lit leading)))
