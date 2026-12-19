@@ -8,6 +8,28 @@
 ;
 ; busybox's dpkg (archival/dpkg.c).  -l lists the packages of
 ; /var/lib/dpkg/status, those whose names PATTERN matches where one is given.
+; -i puts each .deb named in: its control files to /var/lib/dpkg/info, its
+; preinst run, its data unpacked over / and listed, then, once all are
+; unpacked, each one's postinst run.  -u stops before the postinst;
+; --configure runs it for packages already unpacked.  The dependencies are
+; checked first, unless -F depends or --force-depends; a package installed
+; is removed before the new one is unpacked.  The status file is written
+; again at the end, the old one kept as status.udeb.bak.
+;
+; The data is made as dpkg's sub-archive makes it: each name's leading /, ./
+; and ../ taken off and / put before it, the old file removed, no leading
+; directory made, the owners and permissions given.  A hard link, or a
+; symbolic one that is absolute or passes through .., is made once the
+; archive's members are, to its target as the archive names it.  A
+; configuration file already there whose MD5 line the old package's
+; md5sums do not hold is made as NAME.dpkg-new and listed as NAME.  A
+; script is run through /bin/sh as system(3) runs it, and a failure is
+; said with system's status.
+;
+; Where busybox reads memory it does not hold, this does not follow it: a
+; conflict naming a package with no status is no conflict here, and a
+; stanza of the status file with no Package is passed over, and left out
+; when the file is written again.
 ;
 ; The status file is read as busybox reads it: stanzas ended by a blank
 ; line, each field a name, a colon and a value that may run on over lines
@@ -21,26 +43,33 @@
 ; make_hash's sum is taken as a 64-bit unsigned long takes it, and a byte as
 ; unsigned, as on the aarch64 and x86_64 builds for ASCII names; the start
 ; slot is taken of the sum cut to 32 bits, as its cast to unsigned cuts it,
-; and the step of the whole sum.  A field
-; whose value is empty at the very end of a stanza, which busybox reads past
-; the end of its buffer, ends the stanza here.
+; and the step of the whole sum.  A field whose value is empty at the very
+; end of a stanza, which busybox reads past the end of its buffer, ends the
+; stanza here.
 
 (module coreutils/dpkg)
 
 (import coreutils/cli cu-opts cu-usage)
+(import coreutils/dpkgdeb deb-members)
 (import coreutils/find cu-glob?)
-(import coreutils/prims bit-and bit-or byte-at byte-len cu-err-label file-close
-  file-err-text file-open-or-err file-open-read file-write filter length reverse
-  string-append string=? substring vec-make vec-ref vec-set!)
+(import coreutils/hash cu-md5)
+(import coreutils/prims bit-and bit-or byte-at byte-len cu-err-label cu-int->str
+  cu-stdin-to-command! file-close file-err-text file-exists? file-lstat-file-type file-open-or-err
+  file-open-read file-open-write file-read-all file-rename file-rmdir file-unlink file-write
+  filter length reverse set-first! str-make-raw string-append string=? substring sys-exec-or-err
+  sys-exit sys-fork sys-signal sys-wait-status vec-make vec-ref vec-set!)
+(import coreutils/tar tar-field tar-fill! tar-resolve! tar-skip! tar-sub-each tar-sub-make! tm-name tm-size)
 (import coreutils/text cu-fd-chunks cu-pad-right cu-run-text)
 
 ; the run ends: MSG said under dpkg's name, and the status 1
 (def %dk-die (fn (_ msg) (Err raise (lit dpkg) (string-append "dpkg: " msg) ())))
 
-; THUNK's status, or 1 where it ended the run, its message said
+; THUNK's status, or 1 where it ended the run, its message said; tar's, ar's
+; and gzip's messages too, which carry dpkg's name
 (def %dk-guarded
   (fn (_ thunk)
-    (guard (e (if (eq? (cu-err-label e) (lit dpkg))
+    (guard (e (if (pair? (filter (fn (_ l) (eq? (cu-err-label e) l))
+                           (list (lit dpkg) (lit ar) (lit tar) (lit gzip) (lit gzip-end))))
                 (do (file-write 2 (string-append (e msg) "\n")) 1)
                 (error e)))
       (thunk))))
@@ -395,20 +424,24 @@
           (let ((slot (%dk-package-slot db (vec-ref node 0) (vec-ref node 1) %DK-VER-EQUAL)))
             (do (vec-set! (%dk-packages db) slot node) slot))))))
 
-; S's Status value: from past "Status:", its blanks skipped, to the line's end
-(def %dk-status-of
-  (fn (_ s)
+; S's KEY field as busybox's strstr finds it: from past the first KEY, its
+; blanks skipped, to the line's end; nil where there is none
+(def %dk-after
+  (fn (_ s key)
     (def n (byte-len s))
+    (def k (byte-len key))
     (def find
       (fn (self i)
         (match
-          ((> (+ i 7) n) -1)
-          ((string=? (substring s i (+ i 7)) "Status:") i)
+          ((> (+ i k) n) -1)
+          ((string=? (substring s i (+ i k)) key) i)
           (#t (self (+ i 1))))))
     (let ((i (find 0)))
       (if (< i 0) ()
-        (let ((v (+ (+ i 7) (%dk-span s (+ i 7) " \n\t"))))
+        (let ((v (+ (+ i k) (%dk-span s (+ i k) " \n\t"))))
           (substring s v (+ v (%dk-cspan s v "\n"))))))))
+
+(def %dk-status-of (fn (_ s) (%dk-after s "Status:")))
 
 ; --- the status file ------------------------------------------------------------------
 
@@ -419,19 +452,12 @@
     (def go (fn (self k) (if (>= (+ k 1) n) -1 (if (if (= (%dk-b s k) 10) (= (%dk-b s (+ k 1)) 10) #f) k (self (+ k 1))))))
     (go i)))
 
-; index_status_file: each stanza of the status file, read as it comes, put
-; in the tables with its status
-(def %dk-index
-  (fn (_ db)
+; each stanza of the status file handed to ONE as xmalloc_fgetline_str reads
+; it: up to a blank line, that line's newlines left off, the last one
+; whatever is left
+(def %dk-stanzas
+  (fn (_ one)
     (def fd (file-open-or-err file-open-read %dk-status-file))
-    (def one
-      (fn (_ s)
-        (let ((p (%dk-fill db s)))
-          (if (= p -1) ()
-            (let ((status (let ((v (%dk-status-of s))) (if (null? v) 0 (%dk-name db v)))))
-              (vec-set! (%dk-statuses db)
-                        (%dk-status-slot db (%dk-str db (vec-ref (vec-ref (%dk-packages db) p) 0)))
-                        (pair p status)))))))
     (def go
       (fn (self src pending)
         (let ((k (%dk-blank-line pending 0)))
@@ -444,6 +470,19 @@
     (if (Err err? fd)
       (%dk-die (%str-concat (list "can't open '" %dk-status-file "': " (file-err-text fd))))
       (do (go (cu-fd-chunks fd %dk-status-file) "") (file-close fd)))))
+
+; index_status_file: each stanza of the status file put in the tables with
+; its status
+(def %dk-index
+  (fn (_ db)
+    (%dk-stanzas
+      (fn (_ s)
+        (let ((p (%dk-fill db s)))
+          (if (= p -1) ()
+            (let ((status (let ((v (%dk-status-of s))) (if (null? v) 0 (%dk-name db v)))))
+              (vec-set! (%dk-statuses db)
+                        (%dk-status-slot db (%dk-str db (vec-ref (vec-ref (%dk-packages db) p) 0)))
+                        (pair p status)))))))))
 
 ; --- -l ---------------------------------------------------------------------------------
 
@@ -475,25 +514,565 @@
     (do (file-write 1 "    Name           Version\n+++-==============-==============\n")
         (go 0))))
 
+; --- statuses ---------------------------------------------------------------------------
+
+(def %dk-status (fn (_ db s) (vec-ref (%dk-statuses db) s)))
+
+; get_status: the string slot of word K -- 1 the want, 2 the flag, 3 the
+; state -- of the status in status slot S
+(def %dk-get-status
+  (fn (_ db s k)
+    (def str (%dk-str db (rest (%dk-status db s))))
+    (def skip
+      (fn (self i k)
+        (if (<= k 1) i
+          (let ((j (+ i (%dk-cspan str i " ")))) (self (+ j (%dk-span str j " ")) (- k 1))))))
+    (def i (skip 0 k))
+    (%dk-name db (substring str i (+ i (%dk-cspan str i " \n"))))))
+
+(def %dk-word (fn (_ db s k) (%dk-str db (%dk-get-status db s k))))
+
+; set_status: word K of the status in slot S made WORD
+(def %dk-set-status!
+  (fn (_ db s word k)
+    (def v (%dk-name db word))
+    (def want (%dk-get-status db s 1))
+    (def flag (%dk-get-status db s 2))
+    (def state (%dk-get-status db s 3))
+    (def ws (match ((= k 1) (list v flag state)) ((= k 2) (list want v state)) (#t (list want flag v))))
+    (vec-set! (%dk-statuses db) s
+              (pair (first (%dk-status db s))
+                    (%dk-name db (Str8 join " " (map (fn (_ w) (%dk-str db w)) ws)))))))
+
+; describe_status: what the status in slot S says of its package
+(def %dk-describe
+  (fn (_ db s)
+    (def st (%dk-status db s))
+    (if (if (null? st) #t (= (rest st) 0)) "is not installed or flagged to be installed"
+      (let ((want (%dk-word db s 1)) (state (%dk-word db s 3)))
+        (match
+          ((if (string=? state "installed") (string=? want "install") #f) "is installed")
+          ((if (string=? state "installed") (string=? want "deinstall") #f) "is marked to be removed")
+          ((if (string=? state "installed") (string=? want "purge") #f) "is marked to be purged")
+          ((string=? want "unknown") "is in an indeterminate state")
+          ((string=? want "install") "is marked to be installed")
+          (#t "is not installed or flagged to be installed"))))))
+
+(def %dk-package (fn (_ db p) (vec-ref (%dk-packages db) p)))
+(def %dk-package-name (fn (_ db p) (%dk-str db (vec-ref (%dk-package db p) 0))))
+(def %dk-package-version (fn (_ db p) (%dk-str db (vec-ref (%dk-package db p) 1))))
+
+; the status slot of the package in package slot P
+(def %dk-status-of-package (fn (_ db p) (%dk-status-slot db (%dk-package-name db p))))
+
+; --- dependencies -------------------------------------------------------------------------
+
+; package_satisfies_dependency: the package in slot P is installed, for a
+; pre-dependency, or wanted installed, for a dependency
+(def %dk-satisfies?
+  (fn (_ db p type)
+    (def s (%dk-status-of-package db p))
+    (match
+      ((null? (%dk-status db s)) #f)
+      ((= type %DK-EDGE-PRE-DEPENDS) (string=? (%dk-word db s 3) "installed"))
+      ((= type %DK-EDGE-DEPENDS) (string=? (%dk-word db s 1) "install"))
+      (#t #f))))
+
+; search_for_provides: the first package slot after START whose package
+; provides the name in string slot NEEDLE, or -1
+(def %dk-provider
+  (fn (_ db needle start)
+    (def t (%dk-packages db))
+    (def go
+      (fn (self i)
+        (if (>= i %DK-PACKAGE-PRIME) -1
+          (let ((p (vec-ref t i)))
+            (if (if (null? p) #f
+                  (pair? (filter (fn (_ e) (if (= (vec-ref e 1) %DK-EDGE-PROVIDES) (= (vec-ref e 2) needle) #f))
+                                 (vec-ref p 2))))
+              i (self (+ i 1)))))))
+    (go (+ start 1))))
+
+; EDGE's package slot: the package it names standing to its version as its
+; operator asks
+(def %dk-edge-slot
+  (fn (_ db e) (%dk-package-slot db (vec-ref e 2) (vec-ref e 3) (vec-ref e 0))))
+
+; check_deps's first pass: each name a package to be put in provides made a
+; package of where there is none
+(def %dk-provides!
+  (fn (_ db debs)
+    (map (fn (_ d)
+           (map (fn (_ e)
+                  (if (= (vec-ref e 1) %DK-EDGE-PROVIDES)
+                    (let ((slot (%dk-edge-slot db e)))
+                      (if (null? (%dk-package db slot))
+                        (vec-set! (%dk-packages db) slot
+                                  (vec-build 3 (fn (_ i) (match ((= i 0) (vec-ref e 2)) ((= i 1) (vec-ref e 3)) (#t ())))))
+                        ()))
+                    ()))
+                (vec-ref (%dk-package db (vec-ref d 2)) 2)))
+         debs)))
+
+; check_deps's second pass: a package to be put in, not installed, that
+; conflicts with one wanted installed ends the run.  busybox tests the new
+; package's own version against the conflict's, and so does this.
+(def %dk-conflicts!
+  (fn (_ db debs)
+    (map (fn (_ d)
+           (let ((p (vec-ref d 2)))
+             (if (string=? (%dk-word db (%dk-status-of-package db p) 3) "installed") ()
+               (map (fn (_ e)
+                      (if (= (vec-ref e 1) %DK-EDGE-CONFLICTS)
+                        (let ((q (%dk-edge-slot db e)))
+                          (if (if (null? (%dk-package db q)) #f
+                                (let ((s (%dk-status-of-package db q)))
+                                  (if (null? (%dk-status db s)) #f
+                                    (if (string=? (%dk-word db s 1) "install")
+                                      (%dk-test-version db (vec-ref (%dk-package db p) 1) (vec-ref e 3) (vec-ref e 0))
+                                      #f))))
+                            (%dk-die (%str-concat (list "package " (%dk-package-name db p)
+                                                        " conflicts with " (%dk-str db (vec-ref e 2)))))
+                            ()))
+                        ()))
+                    (vec-ref (%dk-package db p) 2)))))
+         debs)))
+
+; EDGE's dependency met by the package it names, or else by one providing it
+(def %dk-met?
+  (fn (_ db e)
+    (def type (vec-ref e 1))
+    (def p (%dk-edge-slot db e))
+    (def by-name (if (null? (%dk-package db p)) #f (%dk-satisfies? db p type)))
+    (def providers
+      (fn (self from)
+        (let ((q (%dk-provider db (vec-ref e 2) from)))
+          (if (< q 0) #f (if (%dk-satisfies? db q type) #t (self q))))))
+    (if by-name #t (providers -1))))
+
+; LIST past its first N
+(def %dk-drop (fn (self l n) (if (if (> n 0) (pair? l) #f) (self (rest l) (- n 1)) l)))
+
+; the dependencies of package NODE, each met or the run ended, as check_deps
+; walks them: an OR edge opens a run of alternatives, the first met passes
+; over the rest.  busybox describes the status in slot 0 when one alone is
+; not met, and so does this.
+(def %dk-node-deps!
+  (fn (_ db node)
+    (def pre (fn (_ e) (if (= (vec-ref e 1) %DK-EDGE-PRE-DEPENDS) "pre-" "")))
+    (def go
+      (fn (self es alts root)
+        (if (null? es) ()
+          (let ((e (first es)) (type (vec-ref (first es) 1)))
+            (if (if (= type 2) #t (= type 4)) (self (rest es) (vec-ref e 3) e)
+              (let ((alts (if (= alts 0) 1 alts)) (root (if (= alts 0) () root)))
+                (if (not (if (= type %DK-EDGE-PRE-DEPENDS) #t (= type %DK-EDGE-DEPENDS))) (self (rest es) alts root)
+                  (do (if (if (null? root) #f (not (= type (- (vec-ref root 1) 1))))
+                        (%dk-die (%str-concat (list "fatal error, package dependencies corrupt: "
+                                                    (cu-int->str type) " != " (cu-int->str (vec-ref root 1)) " - 1")))
+                        ())
+                      (let ((met (%dk-met? db e)) (left (- alts 1)))
+                        (match
+                          ((if (not met) (= left 0) #f)
+                            (%dk-die (%str-concat
+                                       (list "package " (%dk-str db (vec-ref node 0)) " " (pre e) "depends on "
+                                             (if (null? root) (%dk-str db (vec-ref e 2)) (%dk-str db (vec-ref root 2)))
+                                             ", which "
+                                             (if (null? root) (%dk-describe db 0) "cannot be satisfied")))))
+                          ((if met (> left 0) #f) (self (%dk-drop (rest es) left) 0 root))
+                          (#t (self (rest es) left root))))))))))))
+    (go (vec-ref node 2) 0 ())))
+
+; check_deps: the packages to be put in checked, then every package wanted
+; installed, in slot order
+(def %dk-check-deps!
+  (fn (_ db debs)
+    (def t (%dk-packages db))
+    (def go
+      (fn (self i)
+        (if (>= i %DK-PACKAGE-PRIME) ()
+          (do (let ((node (vec-ref t i)))
+                (if (null? node) ()
+                  (let ((s (%dk-status-slot db (%dk-str db (vec-ref node 0)))))
+                    (if (null? (%dk-status db s)) ()
+                      (if (string=? (%dk-word db s 1) "install") (%dk-node-deps! db node) ())))))
+              (self (+ i 1))))))
+    (do (%dk-provides! db debs) (%dk-conflicts! db debs) (go 0))))
+
+; --- a .deb -------------------------------------------------------------------------------
+
+(def %dk-control-members (list "control.tar" "control.tar.gz" "control.tar.bz2" "control.tar.xz"))
+(def %dk-data-members (list "data.tar" "data.tar.gz" "data.tar.bz2" "data.tar.lzma" "data.tar.xz"))
+
+; the control files unpack_package takes from a package
+(def %dk-control-files
+  (list "preinst" "postinst" "prerm" "postrm" "list" "md5sums" "shlibs" "conffiles" "config" "templates"))
+
+(def %dk-info "/var/lib/dpkg/info/")
+(def %dk-info-file (fn (_ pkg kind) (%str-concat (list %dk-info pkg "." kind))))
+
+; FILE's MEMBERS, each sub-archive's members handed to EACH
+(def %dk-read-deb
+  (fn (_ file members each)
+    (def fd
+      (let ((f (file-open-or-err file-open-read file)))
+        (if (Err err? f) (%dk-die (%str-concat (list "can't open '" file "': " (file-err-text f)))) f)))
+    (do (tar-resolve!)
+        (guard (e (do (file-close fd) (error e)))
+          (deb-members "dpkg" fd file members (fn (_ src) (tar-sub-each "dpkg" src each))))
+        (file-close fd))))
+
+; FILE's control file, as data_extract_to_buffer reads it: the last member
+; named ./control, up to a NUL; nil where there is none
+(def %dk-control-text
+  (fn (_ file)
+    (def got (list ()))
+    (do (%dk-read-deb file %dk-control-members
+          (fn (_ m rd)
+            (if (cu-glob? "./control" (tm-name m))
+              (let ((buf (str-make-raw (tm-size m))))
+                (do (tar-fill! rd buf 0 (tm-size m)) (set-first! got (tar-field buf 0 (tm-size m)))))
+              (tar-skip! rd (tm-size m)))))
+        (first got))))
+
+; NAME with every leading / gone, then every leading ./ and ../, as
+; data_extract_all_prefix takes them off
+(def %dk-unprefixed
+  (fn (_ n)
+    (def slashes (fn (self i) (if (= (%dk-at n i) 47) (self (+ i 1)) i)))
+    (def dots
+      (fn (self i)
+        (if (not (= (%dk-at n i) 46)) i
+          (let ((j (if (= (%dk-at n (+ i 1)) 46) (+ i 1) i)))
+            (if (= (%dk-at n (+ j 1)) 47) (self (+ j 2)) j)))))
+    (let ((i (dots (slashes 0)))) (substring n i (byte-len n)))))
+
+; member M made as NAME under PREFIX, its data read from RD, the old file
+; removed first; the name it was made as, .dpkg-new left off, as
+; data_extract_all_prefix leaves it
+(def %dk-made!
+  (fn (_ name m rd prefix)
+    (def tail (%dk-unprefixed name))
+    (if (= (byte-len tail) 0) (do (tar-skip! rd (tm-size m)) name)
+      (let ((dst (string-append prefix tail)))
+        (do (tar-sub-make! m rd dst #t)
+            (if (cu-glob? "*.dpkg-new" dst) (substring dst 0 (- (byte-len dst) 9)) dst))))))
+
+; filter_rename_config: NAME, or NAME.dpkg-new where it is a configuration
+; file already there whose MD5 line the lists do not hold
+(def %dk-config-name
+  (fn (_ name conf)
+    (def at (substring name 1 (byte-len name)))
+    (def listed? (fn (_ s) (pair? (filter (fn (_ p) (cu-glob? p s)) conf))))
+    (if (not (listed? at)) name
+      (let ((fd (file-open-or-err file-open-read at)))
+        (if (Err err? fd) name
+          (do (file-close fd)
+              (if (listed? (%str-concat (list (cu-md5 (guard (e "") (file-read-all at))) "  " at))) name
+                (do (file-write 1 (%str-concat (list "Warning: Creating " at " as " at ".dpkg-new\n")))
+                    (string-append name ".dpkg-new")))))))))
+
+; --- the scripts and the files ------------------------------------------------------------
+
+; the lines of PATH, as create_list reads them; nil where it cannot be read
+(def %dk-lines
+  (fn (_ path)
+    (let ((s (guard (e ()) (file-read-all path))))
+      (if (null? s) () (%dk-tokens-kept s)))))
+
+; S's lines, an empty one kept, the newline that ends the last left off
+(def %dk-tokens-kept
+  (fn (_ s)
+    (def n (byte-len s))
+    (def go
+      (fn (self i start acc)
+        (match
+          ((>= i n) (reverse (if (> i start) (pair (substring s start i) acc) acc)))
+          ((= (%dk-b s i) 10) (self (+ i 1) (+ i 1) (pair (substring s start i) acc)))
+          (#t (self (+ i 1) start acc)))))
+    (go 0 0 ())))
+
+; system(3) on PATH: its wait status as system answers it
+(def %dk-system
+  (fn (_ path)
+    (def signals! (fn (_ how) (do (sys-signal 2 how) (sys-signal 3 how))))
+    (signals! (Sys sig-ign))
+    (def pid (sys-fork))
+    (if (= pid 0)
+      (do (signals! (Sys sig-dfl))
+          (cu-stdin-to-command!)
+          (sys-exec-or-err "/bin/sh" (list "-c" path))
+          (sys-exit 127))
+      (let ((st (sys-wait-status pid)))
+        (do (signals! (Sys sig-dfl))
+            (if (> (rest st) 0) (rest st) (* (first st) 256)))))))
+
+; run_package_script_or_die: PKG's script KIND run where it is there
+(def %dk-script!
+  (fn (_ pkg kind)
+    (def path (%dk-info-file pkg kind))
+    (if (not (file-exists? path)) ()
+      (let ((r (%dk-system path)))
+        (if (= r 0) ()
+          (%dk-die (%str-concat (list kind " failed, exit code " (cu-int->str r)))))))))
+
+; is_builtin_exclude: NAME is a directory dpkg never removes
+(def %dk-kept-dir?
+  (fn (_ name)
+    (def in? (fn (_ s ws) (pair? (filter (fn (_ w) (string=? w s)) ws))))
+    (if (not (= (%dk-at name 0) 47)) #f
+      (let ((r (substring name 1 (byte-len name))))
+        (if (in? r (list "." "etc" "opt" "srv" "var" "var/lib")) #t
+          (let ((r (if (%dk-starts? r "usr/") (substring r 4 (byte-len r)) r)))
+            (let ((r (if (%dk-starts? r "local/") (substring r 6 (byte-len r)) r)))
+              (in? r (list "bin" "lib" "lib32" "lib64" "sbin")))))))))
+
+(def %dk-starts?
+  (fn (_ s p) (if (>= (byte-len s) (byte-len p)) (string=? (substring s 0 (byte-len p)) p) #f)))
+
+; remove_file_array: each of NAMES not kept or in EXCLUDE removed, a
+; directory by rmdir; whether one was
+(def %dk-remove-names!
+  (fn (_ names exclude)
+    (def one
+      (fn (_ n)
+        (if (if (%dk-kept-dir? n) #t (pair? (filter (fn (_ x) (string=? x n)) exclude))) #f
+          (let ((type (file-lstat-file-type n)))
+            (match
+              ((eq? type (lit none)) #f)
+              ((eq? type (lit dir)) (guard (e #f) (do (file-rmdir n) #t)))
+              (#t (guard (e #f) (do (file-unlink n) #t))))))))
+    (pair? (filter (fn (_ r) r) (map one names)))))
+
+; every control file of PKG
+(def %dk-all-control (fn (_ pkg) (map (fn (_ k) (%dk-info-file pkg k)) %dk-control-files)))
+
+; remove_package: the files of the package in slot P gone, its
+; configuration files kept, its status config-files
+(def %dk-remove!
+  (fn (_ db p noisy)
+    (def name (%dk-package-name db p))
+    (def s (%dk-status-slot db name))
+    (def list-file (%dk-info-file name "list"))
+    (def conf-file (%dk-info-file name "conffiles"))
+    (do (if noisy (file-write 1 (%str-concat (list "Removing " name " (" (%dk-package-version db p) ")...\n"))) ())
+        (%dk-script! name "prerm")
+        (let ((names (%dk-lines list-file)) (keep (%dk-lines conf-file)))
+          (let ((passes (fn (self) (if (%dk-remove-names! names keep) (self) ())))) (passes)))
+        (%dk-remove-names! (%dk-all-control name) (list conf-file (%dk-info-file name "postrm")))
+        (guard (e ()) (file-rename conf-file list-file))
+        (%dk-set-status! db s "config-files" 3))))
+
+; --- putting a package in -----------------------------------------------------------------
+
+; unpack_package: the package DEB names unpacked over the one installed, if
+; there is one, its scripts run and its files listed; its status unpacked
+(def %dk-unpack!
+  (fn (_ db deb confold confnew)
+    (def file (vec-ref deb 1))
+    (def name (%dk-package-name db (vec-ref deb 2)))
+    (def s (%dk-status-slot db name))
+    (def old (first (%dk-status db s)))
+    (def conf (list ()))
+    (def add-conf! (fn (_ kind) (set-first! conf (append (%dk-lines (%dk-info-file name kind)) (first conf)))))
+    (def passed (list ()))
+    (do (if (string=? (%dk-word db s 3) "installed")
+          (do (file-write 1 (%str-concat (list "Preparing to replace " name " " (%dk-package-version db old)
+                                               " (using " file ")...\n")))
+              (if confold () (add-conf! "md5sums"))
+              (%dk-remove! db old #f))
+          (file-write 1 (%str-concat (list "Unpacking " name " (from " file ")...\n"))))
+        (%dk-read-deb file %dk-control-members
+          (fn (_ m rd)
+            (if (pair? (filter (fn (_ k) (cu-glob? (string-append "./" k) (tm-name m))) %dk-control-files))
+              (%dk-made! (tm-name m) m rd (%dk-info-file name ""))
+              (tar-skip! rd (tm-size m)))))
+        (%dk-script! name "preinst")
+        (if confnew () (add-conf! "conffiles"))
+        (%dk-read-deb file %dk-data-members
+          (fn (_ m rd)
+            (set-first! passed
+              (pair (%dk-made! (%dk-config-name (tm-name m) (first conf)) m rd "/") (first passed)))))
+        (let ((path (%dk-info-file name "list")))
+          (let ((fd (file-open-or-err file-open-write path)))
+            (if (Err err? fd) (%dk-die (%str-concat (list "can't open '" path "': " (file-err-text fd))))
+              (do (map (fn (_ n) (file-write fd (string-append n "\n"))) (reverse (first passed)))
+                  (file-close fd)))))
+        (%dk-set-status! db s "install" 1)
+        (%dk-set-status! db s "unpacked" 3))))
+
+; configure_package: the package DEB names set up, its postinst run; its
+; status installed
+(def %dk-configure!
+  (fn (_ db deb)
+    (def p (vec-ref deb 2))
+    (def s (%dk-status-of-package db p))
+    (do (file-write 1 (%str-concat (list "Setting up " (%dk-package-name db p) " ("
+                                         (%dk-package-version db p) ")...\n")))
+        (%dk-script! (%dk-package-name db p) "postinst")
+        (%dk-set-status! db s "install" 1)
+        (%dk-set-status! db s "installed" 3))))
+
+; --- writing the status file --------------------------------------------------------------
+
+; write_buffer_no_status: TEXT's fields but its Status, one a line
+(def %dk-no-status
+  (fn (_ text)
+    (def n (if (null? text) 0 (byte-len text)))
+    (def go
+      (fn (self at acc)
+        (if (null? text) acc
+          (let ((f (%dk-field text at)))
+            (if (null? (first f)) acc
+              (self (+ at (rest (rest f)))
+                    (if (string=? (first f) "Status") acc
+                      (pair (%str-concat (list (first f) ": " (first (rest f)) "\n")) acc))))))))
+    (%str-concat (reverse (go 0 ())))))
+
+; a package's stanza written from its control TEXT with the status in slot
+; S, its want flag made ok
+(def %dk-put-control!
+  (fn (_ db put s text)
+    (do (put (%dk-no-status text))
+        (%dk-set-status! db s "ok" 2)
+        (put "Status: " (%dk-str db (rest (%dk-status db s))) "\n\n"))))
+
+; each field of TEXT from the offset in the cell AT on, the offset run on
+; past each, to the stanza's end
+(def %dk-fields!
+  (fn (_ text at each)
+    (def go
+      (fn (self)
+        (let ((f (%dk-field text (first at))))
+          (do (set-first! at (+ (first at) (rest (rest f))))
+              (if (null? (first f)) () (do (each (first f) (first (rest f))) (self)))))))
+    (go)))
+
+; the stanza TEXT of the package NAME, its status in slot S changed to NOW,
+; written as busybox writes it
+(def %dk-put-changed!
+  (fn (_ db put debs at text name s now)
+    (def state (%dk-word db s 3))
+    (match
+      ((if (string=? state "installed") #t (string=? state "unpacked"))
+        (let ((d (filter (fn (_ d) (string=? name (%dk-package-name db (vec-ref d 2)))) debs)))
+          (if (null? d)
+            (%dk-die (%str-concat (list "ALERT: cannot find a control file, your status file may be broken, status may be incorrect for " name)))
+            (%dk-put-control! db put s (vec-ref (first d) 0)))))
+      ((string=? state "not-installed")
+        (do (put "Package: " name "\n" "Status: " now "\n")
+            (%dk-fields! text at (fn (_ n v) (if (if (string=? n "Priority") #t (string=? n "Section"))
+                                                (put n ": " v "\n") ())))
+            (put "\n")))
+      ((string=? state "config-files")
+        (do (%dk-fields! text at (fn (_ n v) (if (string=? n "Status") (put "Status: " now "\n") (put n ": " v "\n"))))
+            (put "\n")))
+      (#t (put text "\n\n")))))
+
+; the status file's stanza TEXT written again
+(def %dk-put-stanza!
+  (fn (_ db put debs at text)
+    (def name (%dk-after text "Package:"))
+    (if (null? name) ()
+      (let ((from (let ((v (%dk-status-of text))) (if (null? v) "" v)))
+            (s (%dk-status-slot db name)))
+        (let ((now (if (null? (%dk-status db s)) () (%dk-str db (rest (%dk-status db s))))))
+          (if (if (null? now) #t (string=? from now)) (put text "\n\n")
+            (%dk-put-changed! db put debs at text name s now)))))))
+
+; write_status_file: the status file written again, each package whose
+; status changed written as busybox writes it, the packages new to it after,
+; then put in place of the old, which is kept as status.udeb.bak.  The
+; offset busybox reads a stanza's fields from runs on from one stanza it
+; rewrites to the next, and so does this; past a stanza's end there is no
+; field.
+(def %dk-write-status!
+  (fn (_ db debs)
+    (def new-file "/var/lib/dpkg/status.udeb")
+    (def out
+      (let ((f (file-open-or-err file-open-write new-file)))
+        (if (Err err? f) (%dk-die (%str-concat (list "can't open '" new-file "': " (file-err-text f)))) f)))
+    (def put (fn (_ . ss) (file-write out (%str-concat ss))))
+    (def at (list 0))
+    (do (guard (e (do (file-close out) (error e)))
+          (%dk-stanzas (fn (_ text) (%dk-put-stanza! db put debs at text))))
+        (map (fn (_ d)
+               (let ((s (%dk-status-of-package db (vec-ref d 2))))
+                 (if (string=? (%dk-word db s 2) "reinstreq") (%dk-put-control! db put s (vec-ref d 0)) ())))
+             debs)
+        (file-close out)
+        (if (eq? (file-lstat-file-type %dk-status-file) (lit none))
+          (file-write 2 "dpkg: no status file found, creating new one\n")
+          (if (guard (e #f) (do (file-rename %dk-status-file "/var/lib/dpkg/status.udeb.bak") #t)) ()
+            (%dk-die "can't create backup status file")))
+        (guard (e (%dk-die (%str-concat (list "can't move '" new-file "' to '" %dk-status-file "': " (file-err-text e)))))
+          (file-rename new-file %dk-status-file)))))
+
+; --- the packages named ---------------------------------------------------------------------
+
+; the package of the .deb FILE put among the packages, its status made one
+; to be put in: (CONTROL FILE PACKAGE), or nil where its control file names
+; no version
+(def %dk-deb!
+  (fn (_ db file)
+    (def text (%dk-control-text file))
+    (def p (if (null? text) (%dk-die "can't extract control file") (%dk-fill db text)))
+    (if (= p -1)
+      (do (file-write 2 (%str-concat (list "dpkg: invalid control file in " file "\n"))) ())
+      (let ((s (%dk-status-of-package db p)))
+        (do (if (if (null? (%dk-status db s)) #t (= (rest (%dk-status db s)) 0))
+              (vec-set! (%dk-statuses db) s (pair p (%dk-name db "install reinstreq not-installed")))
+              (do (%dk-set-status! db s "install" 1) (%dk-set-status! db s "reinstreq" 2)))
+            (vec-build 3 (fn (_ i) (match ((= i 0) text) ((= i 1) file) (#t p)))))))))
+
+; the installed package named NAME, as (() () PACKAGE)
+(def %dk-installed
+  (fn (_ db name)
+    (def p (%dk-package-slot db (%dk-name db name) (%dk-name db "ANY") %DK-VER-ANY))
+    (if (null? (%dk-package db p)) (%dk-die (%str-concat (list "package " name " is uninstalled or unknown")))
+      (vec-build 3 (fn (_ i) (if (= i 2) p ()))))))
+
+; -i, -u or -C on the OPS named
+(def %dk-act
+  (fn (_ db cmd ops depends confold confnew)
+    (def debs
+      (filter (fn (_ d) (not (null? d)))
+        (map (fn (_ op) (if (eq? cmd (lit configure)) (%dk-installed db op) (%dk-deb! db op))) ops)))
+    (do (if (null? debs) (%dk-die "no package files specified") ())
+        (if depends () (%dk-check-deps! db debs))
+        (map (fn (_ d) (if (eq? cmd (lit configure)) (%dk-configure! db d) (%dk-unpack! db d confold confnew))) debs)
+        (if (eq? cmd (lit install)) (map (fn (_ d) (%dk-configure! db d)) debs) ())
+        (%dk-write-status! db debs)
+        0)))
+
 ; --- the run ----------------------------------------------------------------------------
 
-; dpkg -l [PATTERN]
+; dpkg -l [PATTERN], -i or -u FILE..., --configure PACKAGE...
 (def cu-dpkg
   (fn (_ argv stdin-thunk)
     (%dk-guarded
       (fn (_)
         (let ((o (cu-opts "dpkg" argv)))
-          (let ((force (let ((f (Opts value o "-F"))) (if (null? f) (Opts value o "--force") f)))
-                (list? (if (Opts on? o "-l") #t (Opts on? o "--list")))
-                (ops (Opts operands o)))
-            (match
-              ((if (null? force) #f
-                 (not (pair? (filter (fn (_ w) (string=? w force)) (list "depends" "confnew" "confold")))))
-                (cu-usage "dpkg"))
-              ((not list?) (cu-usage "dpkg"))
-              (#t (let ((db (%dk-tables)))
+          (let ((on (fn (_ a b) (if (Opts on? o a) #t (Opts on? o b)))))
+            (let ((force (let ((f (Opts value o "-F"))) (if (null? f) (Opts value o "--force") f)))
+                  (cmds (filter (fn (_ c) (on (first (rest c)) (rest (rest c))))
+                                (list (pair (lit list) (pair "-l" "--list"))
+                                      (pair (lit install) (pair "-i" "--install"))
+                                      (pair (lit unpack) (pair "-u" "--unpack"))
+                                      (pair (lit configure) (pair "-C" "--configure")))))
+                  (ops (Opts operands o)))
+              (match
+                ((if (null? force) #f
+                   (not (pair? (filter (fn (_ w) (string=? w force)) (list "depends" "confnew" "confold")))))
+                  (cu-usage "dpkg"))
+                ((not (= (length cmds) 1)) (cu-usage "dpkg"))
+                (#t
+                  (let ((db (%dk-tables)) (cmd (first (first cmds)))
+                        (forced (fn (_ w long) (if (Opts on? o long) #t (if (null? force) #f (string=? force w))))))
                     (do (%dk-index db)
-                        (%dk-list db (if (null? ops) () (first ops)))
-                        0))))))))))
+                        (if (eq? cmd (lit list))
+                          (do (%dk-list db (if (null? ops) () (first ops))) 0)
+                          (%dk-act db cmd ops (forced "depends" "--force-depends")
+                                   (forced "confold" "--force-confold") (forced "confnew" "--force-confnew"))))))))))))))
 
 (provide coreutils/dpkg cu-dpkg)

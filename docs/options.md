@@ -53,7 +53,7 @@ the work.  Applet parity is the other axis: see the README.
 | `dnsd` | -d -v -s -c -t -p -i | -d -v -s -c -t -p -i |  | 100% |
 | `dnsdomainname` |  | -s -i -d -f -v --domain --fqdn -F --file |  | - |
 | `dos2unix` | -u -d | -u -d |  | 100% |
-| `dpkg` | -i -l -C -P -r -u -F --install --list --configure --purge --remove --unpack --force --force-depends --force-confnew --force-confold | -l --list -F --force --force-depends --force-confnew --force-confold | -i -C -P -r -u --install --configure --purge --remove --unpack | 41% |
+| `dpkg` | -i -l -C -P -r -u -F --install --list --configure --purge --remove --unpack --force --force-depends --force-confnew --force-confold | -i --install -l --list -C --configure -u --unpack -F --force --force-depends --force-confnew --force-confold | -P -r --purge --remove | 76% |
 | `dpkg-deb` | -c -e -f -X -x | -c -e -f -X -x |  | 100% |
 | `du` | -a -H -L -d -c -l -s -x -h -m -k | -a -L -H -c -l -s -x -h -m -k -P -d |  | 100% |
 | `dumpleases` | -a -r -f -d --absolute --remaining --file --decimal | -a --absolute -r --remaining -d --decimal -f --file |  | 100% |
