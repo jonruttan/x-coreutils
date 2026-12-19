@@ -7,7 +7,10 @@ printf's %b reads it) and read to its end; tt: two, the first held open while
 the second is made; u: one datagram, and what comes back within a second --
 then sends it SIGTERM.  Every expectation is busybox's own output for the same
 exchange: === before each reply, the status, then stderr, with the port
-shown as LPORT, a peer's as RPORT and a pid as PID.
+shown as LPORT, a peer's as RPORT and a pid as PID.  The port is one a probe
+socket of the exchange's own protocol found free; spec files run in parallel,
+so a run whose applet reports `bind: Address in use` is made again on a fresh
+port, up to five runs in all.
 
 ## the fixture
 
@@ -22,8 +25,9 @@ shown as LPORT, a peer's as RPORT and a pid as PID.
       (let ((nl (wget-index s #\newline i)))
         (if (null? nl) (reverse (if (< i (byte-len s)) (pair (substring s i (byte-len s)) acc) acc))
           (go (+ nl 1) (pair (substring s i nl) acc)))))))
-  (def ts-free-port (fn (_)
-    (let ((l (Socket tcp-listen 0))) (let ((p (Socket local-port l))) (do (Socket close l) p)))))
+  (def ts-free-port (fn (_ kind)
+    (let ((l (if (string=? kind "u") (Socket udp-bind 0) (Socket tcp-listen 0))))
+      (let ((p (Socket local-port l))) (do (Socket close l) p)))))
   (def ts-prep (fn (_ args port req)
     (sys-setenv "TS_ARGS" args) (sys-setenv "TS_REQ" req) (sys-setenv "TS_PORT" (cu-int->str port))
     (proc-run (list "/bin/sh" "-c" "eval \"set -- $(printf '%s' \"$TS_ARGS\" | sed \"s/ P / $TS_PORT /\")\"; for a; do printf '%s\\n' \"$a\"; done > /tmp/x-cu-ts/argv; printf '%b' \"$TS_REQ\" > /tmp/x-cu-ts/req"))
@@ -60,17 +64,21 @@ shown as LPORT, a peer's as RPORT and a pid as PID.
                      (do (sys-usleep 1000000)
                          (%str-concat (list "===\n" second "===\n" (ts-recv-all c1))))))))
            (#t (string-append "===\n" (ts-udp port req))))))
-  (def ts-run (fn (_ app args kind req)
-    (def port (ts-free-port))
+  (def ts-attempt (fn (_ app args kind req)
+    (def port (ts-free-port kind))
     (def pr (ts-prep args port req))
     (def pid (ts-start app (first pr)))
     (def out (ts-exchange kind port (rest pr)))
     (sys-usleep 400000)
     (sys-kill pid 15)
     (def st (sys-wait pid))
+    (%str-concat (list out "[status " (cu-int->str st) "]\n" (file-read-all (ts-f "log"))))))
+  (def ts-run (fn (_ app args kind req)
+    (def raw (let again ((n 1))
+      (let ((r (ts-attempt app args kind req)))
+        (if (if (Str8 includes? "bind: Address" r) (< n 5) #f) (again (+ n 1)) r))))
     (let ((fd (file-open-write (ts-f "raw"))))
-      (do (file-write fd (%str-concat (list out "[status " (cu-int->str st) "]\n" (file-read-all (ts-f "log")))))
-          (file-close fd)))
+      (do (file-write fd raw) (file-close fd)))
     (proc-run (list "/bin/sh" "-c" "sed -E -e \"s/:$TS_PORT([^0-9]|\\$)/:LPORT\\1/g\" -e 's/127\\.0\\.0\\.1:[0-9]+/127.0.0.1:RPORT/g' -e 's/(start|end) [0-9]+/\\1 PID/' -e 's/Address already in use/Address in use/' /tmp/x-cu-ts/raw > /tmp/x-cu-ts/norm"))
     (display (file-read-all (ts-f "norm")))))
   (display "made"))
