@@ -27,14 +27,15 @@
 (import coreutils/cli cu-last-given cu-missing-file-operand cu-opts)
 (import coreutils/fs2 cu-mkdir-p!)
 (import coreutils/perm cu-basename-of cu-octal->int)
-(import coreutils/prims append bit-and byte-at byte-len cu-b->s cu-dirname-of
-  cu-int->str cu-last cu-lines cu-stat-get cu-sweep! cu-sweep-bytes
-  cu-sweep-lines cu-sweep-tick! cu-walk-worst file-chmod file-copy file-dir?
-  file-err-sym file-err-text file-exists? file-link file-lstat-file-type
-  file-lstat-full file-lstat-wide file-mkdir file-or-err file-read-fd
-  file-readlink file-rename file-rmdir file-stat-wide file-symlink file-unlink
-  file-utimes file-write file-write-run length reverse set-first!
-  string-append string=? sys-isatty)
+(import coreutils/prims append bit-and bit-xor byte-at byte-len cu-b->s
+  cu-dirname-of cu-int->str cu-last cu-lines cu-stat-get cu-sweep!
+  cu-sweep-bytes cu-sweep-lines cu-sweep-tick! cu-walk-worst file-chmod
+  file-copy file-dir? file-err-sym file-err-text file-exists? file-link
+  file-lstat-file-type file-lstat-full file-lstat-wide file-mkdir file-or-err
+  file-read-fd file-readlink file-rename file-rmdir file-stat-full
+  file-stat-wide file-symlink file-unlink file-utimes file-write
+  file-write-run length reverse set-first! string-append string=? sys-isatty
+  sys-umask)
 (import coreutils/sys2 cu-drop-last)
 (import coreutils/text cu-fold-lines-said cu-fold-said cu-map-swept cu-pad-left
   cu-put-each cu-says)
@@ -232,6 +233,18 @@
           (do (file-chmod dst (bit-and (cu-stat-get st (lit mode)) 4095))
               (file-utimes dst)))))))
 
+; A file the copy made takes the source's permission bits, less what the
+; umask holds: what open(2) gives a name it creates with the source's mode,
+; which is how cp makes it.  A destination that was there keeps its own.
+; File copy makes every new file 0644.
+(def %cp-mode!
+  (fn (_ src dst)
+    (let ((st (file-stat-full src)))
+      (if (null? st) ()
+        (file-chmod dst
+          (bit-and (cu-stat-get st (lit mode))
+                   (bit-xor (bit-and (sys-umask) 511) 511)))))))
+
 ; a name a link is about to be written to: symlink refuses one that is taken,
 ; where a copy would truncate it, so the old name goes first -- as cp drops it
 (def %cp-clear!
@@ -306,7 +319,11 @@
       ((Opts on? o "-s")
         (%cp-made (file-or-err (fn (_) (file-symlink src dst)))
           "symbolic link" src dst))
-      (#t (do (file-copy src dst) (%cp-preserve! src dst o) 0)))))
+      (#t (let ((made? (not (file-exists? dst))))
+            (do (file-copy src dst)
+                (if made? (%cp-mode! src dst) ())
+                (%cp-preserve! src dst o)
+                0))))))
 
 ; SRC... DST: DST is a directory to copy into, unless -T says it is the
 ; name to write

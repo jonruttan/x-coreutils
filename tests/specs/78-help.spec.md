@@ -2498,6 +2498,7 @@ Run PROG on every item given by stdin|
 	-I STR	Replace STR within PROG ARGS with input line|
 	-n N	Pass no more than N args to PROG|
 	-s N	Pass command line of no more than N bytes|
+	-P N	Run up to N PROGs in parallel|
 	-x	Exit if size is exceeded|
 stderr:
 status 0

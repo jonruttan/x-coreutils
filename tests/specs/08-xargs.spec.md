@@ -149,6 +149,30 @@ a b
 0
 ```
 
+## -P, commands at once
+
+### two commands that each wait for the other both end
+
+Each makes its own file and waits for the other's, giving up with 9 after
+a hundred looks.  One after the other, the first would give up.
+
+```cu
+(do (proc-run (list "/bin/sh" "-c" "rm -rf /tmp/x-cu-xp && mkdir /tmp/x-cu-xp"))
+    (display (cu-run (list "xargs" "-P" "2" "-n" "2" "sh" "-c" ": > /tmp/x-cu-xp/$0; n=0; while [ ! -e /tmp/x-cu-xp/$1 ]; do n=$((n+1)); [ $n -gt 100 ] && exit 9; sleep 0.1; done") "a b b a\n"))
+    (proc-run (list "/bin/sh" "-c" "rm -rf /tmp/x-cu-xp"))
+    ())
+```
+---
+    0
+
+### the status is the worst any of them gave
+
+```cu
+(display (cu-run (list "xargs" "-P" "2" "-n" "1" "sh" "-c" "exit $0") "0 3 1\n"))
+```
+---
+    3
+
 ## the guard and the reader agree
 
 ### an option xargs does not take is refused, not ignored

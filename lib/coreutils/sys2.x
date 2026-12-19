@@ -13,9 +13,9 @@
 (import coreutils/cli cu-missing-operand cu-opts)
 (import coreutils/prims append byte-at byte-len cu-lines cu-member-s?
   cu-stdin-to-command! cu-words-line file-err-sym file-err-text file-exists?
-  file-write filter map proc-run reverse string-append string=? substring
-  sys-environ sys-exec-or-err sys-exit sys-fork sys-getenv sys-setenv
-  sys-unsetenv sys-wait)
+  file-write filter map proc-run reverse set-first! string-append string=?
+  substring sys-environ sys-exec sys-exec-or-err sys-exit sys-fork sys-getenv
+  sys-setenv sys-unsetenv sys-wait sys-wait-status)
 (import coreutils/text cu-delim-fields-said cu-num-prefix cu-print-fields
   cu-print-lines cu-read-said cu-says cu-sleep-for cu-sleep-us cu-split-byte)
 
@@ -270,18 +270,56 @@
         (let ((st2 (run! (first b))))
           (self cmd (rest b) n maxs run! (if (> st2 st) st2 st)))))))
 
+; -P N: up to N commands at once, busybox's xargs_exec.  POOL is
+; ((LIVE) (WORST)): how many started commands are not yet waited for, and
+; the worst status any waited-for one gave.  A command is started without
+; a wait; when N are live, any one of them is waited for first.
+
+; one live command waited for, whichever ends first
+(def %cu-xargs-reap!
+  (fn (_ pool)
+    (def w (sys-wait-status (- 0 1)))
+    (def st (if (= (rest w) 0) (first w) (+ 128 (rest w))))
+    (def live (first pool))
+    (def worst (first (rest pool)))
+    (set-first! live (- (first live) 1))
+    (if (> st (first worst)) (set-first! worst st) ())))
+
+; ARGV started.  The child ends on any failure between fork and exec, as
+; Proc run!'s does: 125 before exec, 127 when exec refuses.  Answers 0, or
+; 126 when no process could be made.
+(def %cu-xargs-start!
+  (fn (_ pool par argv)
+    (def live (first pool))
+    (if (>= (first live) par) (%cu-xargs-reap! pool) ())
+    (let ((pid (sys-fork)))
+      (match
+        ((= pid 0)
+          (do (guard (e (sys-exit 125)) (sys-exec (first argv) (rest argv)))
+              (sys-exit 127)))
+        ((< pid 0) 126)
+        (#t (do (set-first! live (+ (first live) 1)) 0))))))
+
+; every live command waited for: the run's status with theirs folded in
+(def %cu-xargs-drain
+  (fn (self pool st)
+    (if (> (first (first pool)) 0)
+      (do (%cu-xargs-reap! pool) (self pool st))
+      (let ((worst (first (first (rest pool)))))
+        (if (> worst st) worst st)))))
+
 ; -I: one item per command, substituted INTO the arguments rather than
 ; appended after them, so nothing is added at the end.
 (def %cu-xargs-each
-  (fn (self cmd repl ws trace? st)
+  (fn (self cmd repl ws trace? start! st)
     (if (null? ws) st
       (let ((argv (map (fn (_ a) (%cu-xargs-subst a repl (first ws))) cmd)))
         (do
           (if trace?
             (file-write 2 (string-append (Str8 join " " argv) "\n"))
             ())
-          (let ((st2 (proc-run argv)))
-            (self cmd repl (rest ws) trace?
+          (let ((st2 (start! argv)))
+            (self cmd repl (rest ws) trace? start!
               (if (> st2 st) st2 st))))))))
 
 (def cu-xargs
@@ -301,6 +339,17 @@
     (def repl (Opts value o "-I"))
     (def eof (Opts value o "-E"))
     (def trace? (Opts on? o "-t"))
+    ; -P 0 is "run lots of them": 100, busybox's number (findutils/xargs.c)
+    (def par
+      (let ((v (Opts value o "-P")))
+        (match
+          ((null? v) 1)
+          ((> (cu-num-prefix v) 0) (cu-num-prefix v))
+          (#t 100))))
+    (def pool (list (list 0) (list 0)))
+    (def start!
+      (fn (_ argv)
+        (if (= par 1) (proc-run argv) (%cu-xargs-start! pool par argv))))
     (def src (let ((a (Opts value o "-a"))) (if (null? a) () (list a))))
     ; -0 splits on the NUL and nothing else: a space or a newline inside an
     ; item is part of it, which is the whole reason for the flag.
@@ -328,19 +377,22 @@
             (file-write 2
               (string-append (Str8 join " " (append cmd ws)) "\n"))
             ())
-          (proc-run (append cmd ws)))))
-    (match
-      (failed? 1)
-      ((null? words) (if (Opts on? o "-r") 0 (run! ())))
-      ((not (null? repl)) (%cu-xargs-each cmd repl words trace? 0))
-      ((if (Opts on? o "-x")
-              (if (> maxs 0)
-                (> (+ (byte-len (Str8 join " " cmd))
-                      (+ 1 (byte-len (first words)))) maxs)
+          (start! (append cmd ws)))))
+    ; the run answers the worst status waited for so far; under -P the
+    ; commands still live are waited for here
+    (%cu-xargs-drain pool
+      (match
+        (failed? 1)
+        ((null? words) (if (Opts on? o "-r") 0 (run! ())))
+        ((not (null? repl)) (%cu-xargs-each cmd repl words trace? start! 0))
+        ((if (Opts on? o "-x")
+                (if (> maxs 0)
+                  (> (+ (byte-len (Str8 join " " cmd))
+                        (+ 1 (byte-len (first words)))) maxs)
+                  #f)
                 #f)
-              #f)
-        (do (file-write 2 "xargs: argument line too long\n") 1))
-      (#t (%cu-xargs-loop cmd words n maxs run! 0)))))
+          (do (file-write 2 "xargs: argument line too long\n") 1))
+        (#t (%cu-xargs-loop cmd words n maxs run! 0))))))
 
 ; test, [ and [[ moved to lib/coreutils/test.x, which parses the whole grammar.
 
