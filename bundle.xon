@@ -115,6 +115,6 @@
 ; unlzop and lzopcat run on (lib/coreutils/gzip.x).
 ;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
-(requires-release "v0.70.0")
+(requires-release "v0.71.0")
 
 (entry run)
