@@ -2286,6 +2286,20 @@
             (Opts text "\t-f\tOverwrite")
             (Opts hidden (Opts flag "-c" ""))
             (Opts hidden (Opts flag "-f" ""))))))
+    (pair "lzop"
+      (list
+        (Opts declare "lzop" "[-cfUvd123456789CF] [FILE]..." ()
+          (append
+            (list
+              (Opts text "\t-1..9\tCompression level")
+              (Opts text "\t-d\tDecompress")
+              (Opts text "\t-c\tWrite to stdout")
+              (Opts text "\t-f\tForce")
+              (Opts text "\t-U\tDelete input files")
+              (Opts text "\t-v\tVerbose")
+              (Opts text "\t-F\tDon't store or verify checksum")
+              (Opts text "\t-C\tAlso write checksum of compressed block"))
+            (%cu-hidden-flags %lzop-letters)))))
     (pair "unlzop"
       (list
         (Opts declare "unlzop" "[-cfUvF] [FILE]..." ()

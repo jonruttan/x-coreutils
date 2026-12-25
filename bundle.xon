@@ -114,6 +114,10 @@
 ; Also Unlzo, lzop's .lzo stream fed a piece at a time (x-lang#1549), which
 ; unlzop and lzopcat run on (lib/coreutils/gzip.x).
 ;
+; v0.70.0: Lzo writes lzop's .lzo a piece at a time, byte for byte as
+; busybox's lzop does (x-lang#1605), which lzop runs on
+; (lib/coreutils/gzip.x); v0.71.0 compiles its block loop (x-lang#1613).
+;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
 (requires-release "v0.71.0")
 
