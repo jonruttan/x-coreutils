@@ -80,3 +80,11 @@
     (if os-darwin? %fi-enotty
       (let ((r (in-call ((syscall-door (lit ioctl)) fd request arg))))
         (if (< r 0) (Err errno-of r) 0)))))
+
+; REQUEST on FD over ARG, for a request whose answer is its return: the
+; count it returns, or -1
+(def cu-fs-ioctl-answer
+  (fn (_ fd request arg)
+    (if os-darwin? -1
+      (let ((r (in-call ((syscall-door (lit ioctl)) fd request arg))))
+        (if (< r 0) -1 r)))))
