@@ -3818,6 +3818,28 @@ Decompress FILEs (or stdin)
 status 1
 ```
 
+### lzop -x
+
+```cu
+(run (list "lzop" "-x") "")
+```
+---
+```output
+stderr:
+lzop: unrecognized option: x
+Usage: lzop [-cfUvd123456789CF] [FILE]...
+
+	-1..9	Compression level
+	-d	Decompress
+	-c	Write to stdout
+	-f	Force
+	-U	Delete input files
+	-v	Verbose
+	-F	Don't store or verify checksum
+	-C	Also write checksum of compressed block
+status 1
+```
+
 ### unlzop -x
 
 ```cu
