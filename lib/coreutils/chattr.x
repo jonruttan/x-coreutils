@@ -20,7 +20,8 @@
   cu-fs-getflags cu-fs-getxattr cu-fs-ioctl cu-fs-setflags cu-fs-setversion cu-fs-setxattr)
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/prims byte-at byte-len cu-err-label cu-ptr-ref cu-str->ptr
-  cu-sweep-steps cu-sweep-tick! file-close file-write libc-strerror)
+  cu-sweep-steps cu-sweep-tick! file-close file-write libc-strerror map
+  string=? vec-build vec-ref vec-set!)
 (import coreutils/readdir cu-concat-path cu-lstat-type cu-readdir)
 (import coreutils/xatonum cu-xatou)
 

@@ -20,7 +20,7 @@
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/inetd in-call)
 (import coreutils/prims byte-at byte-len cu-err-label cu-execvp-or-die cu-int->str
-  cu-libc-sym cu-ptr-call cu-ptr-ref cu-str->ptr file-write hx-strtoul
+  cu-libc-sym cu-ptr-call cu-ptr-ref cu-str->ptr file-write hx-strtoul length
   libc-strerror string-append string=?)
 
 (def %ch-die

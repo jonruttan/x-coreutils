@@ -21,7 +21,7 @@
 (import coreutils/inetd in-call in-errtext in-now in-zeroed)
 (import coreutils/net cu-dial)
 (import coreutils/prims byte-at cu-libc-sym cu-ptr-call cu-ptr-set! cu-str->ptr
-  file-read-run file-write)
+  file-read-run file-write string-append)
 
 (def %rd-bias 2208988800)                ; RFC 868's 1970-01-01 00:00 GMT
 (def %rd-wrap 4294967296)

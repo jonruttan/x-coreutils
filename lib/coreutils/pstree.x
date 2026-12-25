@@ -26,7 +26,8 @@
 (import coreutils/cli cu-opts cu-usage)
 (import coreutils/prims append byte-at byte-len cal/ cu-err-label cu-heap-collect
   cu-int->str cu-sweep-lines cu-sweep-tick! file-write host-processes
-  host-threads length reverse string-append substring sys-getenv sys-user-id)
+  host-threads length reverse set-first! string-append string=? substring
+  sys-getenv sys-user-id)
 (import coreutils/procps ps-sorted)
 (import coreutils/vi vi-dim)
 

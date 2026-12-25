@@ -53,11 +53,12 @@
 (import coreutils/dpkgdeb deb-members)
 (import coreutils/find cu-glob?)
 (import coreutils/hash cu-md5)
-(import coreutils/prims bit-and bit-or byte-at byte-len cu-err-label cu-int->str
+(import coreutils/prims append bit-and bit-or byte-at byte-len cu-err-label cu-int->str
   cu-stdin-to-command! file-close file-err-text file-exists? file-lstat-file-type file-open-or-err
   file-open-read file-open-write file-read-all file-rename file-rmdir file-unlink file-write
-  filter length reverse set-first! str-make-raw string-append string=? substring sys-exec-or-err
-  sys-exit sys-fork sys-signal sys-wait-status vec-make vec-ref vec-set!)
+  filter length map reverse set-first! str-make-raw string-append string=? substring
+  sys-exec-or-err sys-exit sys-fork sys-signal sys-wait-status vec-build vec-make vec-ref
+  vec-set!)
 (import coreutils/tar tar-field tar-fill! tar-resolve! tar-skip! tar-sub-each tar-sub-make! tm-name tm-size)
 (import coreutils/text cu-fd-chunks cu-pad-right cu-run-text)
 

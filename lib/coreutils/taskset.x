@@ -23,8 +23,8 @@
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/prims byte-at byte-len cu-err-label cu-int->str
   cu-stdin-to-command! file-err-text file-list-dir file-write libc-strerror
-  map string-append substring sys-affinity sys-affinity! sys-exec-or-err
-  sys-exit)
+  map string-append string=? substring sys-affinity sys-affinity!
+  sys-exec-or-err sys-exit)
 (import coreutils/strings cu-range-number)
 
 (def %tk-die
