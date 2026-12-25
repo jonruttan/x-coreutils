@@ -27,9 +27,9 @@
 (import coreutils/perm cu-basename-of)
 (import coreutils/prims cu-err-label cu-execvp-or-die cu-int->str cu-libc-sym
   cu-ptr-call cu-ptr-ref cu-stdin-to-command! cu-str->ptr file-err-text
-  file-open-or-err file-open-read file-write libc-strerror str-make-raw
-  string-append sys-close sys-exit sys-fork sys-getenv sys-getpid sys-kill
-  sys-signal)
+  file-open-or-err file-open-read file-write libc-strerror map str-make-raw
+  string-append string=? sys-close sys-exit sys-fork sys-getenv sys-getpid
+  sys-kill sys-signal)
 (import coreutils/strings cu-range-number)
 
 (def %nse-die
