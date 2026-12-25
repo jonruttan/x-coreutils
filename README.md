@@ -118,6 +118,7 @@ line:
     logger
     logread
     logname
+    losetup
     ls
     lsattr
     lsmod
@@ -432,6 +433,7 @@ The applets tested there so far:
 - `linux64`
 - `logger`
 - `logread`
+- `losetup`
 - `lsattr`
 - `lsmod`
 - `minips`
@@ -533,6 +535,7 @@ The applets tested there so far:
     lib/coreutils/klogd.x        klogd: the kernel's messages, read through klogctl, to syslog
     lib/coreutils/logger.x       logger: a message, or standard input's lines, to the system log through syslog(3)
     lib/coreutils/logread.x      logread: the messages in syslogd's shared buffer, once or as it grows
+    lib/coreutils/losetup.x      losetup: a file bound to a loop device, shown, unbound or resized; the next free device named
     lib/coreutils/ls.x           ls
     lib/coreutils/lsattr.x       lsattr: a file's ext2 attributes listed, by letter or long name, its project ID and version
     lib/coreutils/lsmod.x        lsmod: the kernel's loaded modules, from /proc/modules

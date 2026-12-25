@@ -109,6 +109,7 @@
 (import coreutils/klogd cu-klogd)
 (import coreutils/logger cu-logger)
 (import coreutils/logread cu-logread)
+(import coreutils/losetup cu-losetup)
 (import coreutils/ls cu-ls ls-cell ls-user-cell)
 (import coreutils/lsattr cu-lsattr)
 (import coreutils/lsmod cu-lsmod)

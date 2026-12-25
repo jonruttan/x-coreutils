@@ -33,18 +33,27 @@
         (file-close fd)
         (reverse names)))))
 
+; the file type in what a stat answered, or the errno it failed with
+(def %rd-type
+  (fn (_ st)
+    (if (number? st) st
+      (let go ((es st))
+        (match
+          ((null? es) ())
+          ((eq? (first (first es)) (lit file-type)) (rest (first es)))
+          (#t (go (rest es))))))))
+
 ; PATH's file type by lstat, 'file 'dir 'link and the rest as File lstat
 ; names them, or the errno it failed with, for the C library's own text
 ; of it, as perror gives
 (def cu-lstat-type
   (fn (_ path)
-    (let ((st (guard (e (Assoc get (lit errno) (e data))) (File lstat path))))
-      (if (number? st) st
-        (let go ((es st))
-          (match
-            ((null? es) ())
-            ((eq? (first (first es)) (lit file-type)) (rest (first es)))
-            (#t (go (rest es)))))))))
+    (%rd-type (guard (e (Assoc get (lit errno) (e data))) (File lstat path)))))
+
+; the same by stat, a link followed
+(def cu-stat-type
+  (fn (_ path)
+    (%rd-type (guard (e (Assoc get (lit errno) (e data))) (File stat path)))))
 
 ; concat_path_file: DIR and NAME with one / between them
 (def cu-concat-path

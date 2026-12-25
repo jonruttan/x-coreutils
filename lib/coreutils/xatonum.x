@@ -119,3 +119,6 @@
   (fn (_ a b)
     (def d (- (cu-ull-value a) (cu-ull-value b)))
     (cu-ull-bits (if (< d 0) (+ d %xn-two64) d))))
+
+; xatoull(S): no suffix
+(def cu-xatoull (fn (_ s) (%xn-xatoull-sfx s ())))
