@@ -21,7 +21,7 @@
   cu-fs-getflags cu-fs-getversion cu-fs-getxattr cu-fs-ioctl)
 (import coreutils/inet inet-zeros)
 (import coreutils/prims byte-at byte-len cu-int->str cu-ptr-ref cu-str->ptr cu-sweep-steps
-  cu-sweep-tick! file-close file-write filter libc-strerror string-append)
+  cu-sweep-tick! file-close file-write filter libc-strerror map string-append string=?)
 (import coreutils/readdir cu-concat-path cu-lstat-type cu-readdir)
 
 (def %ls-warn

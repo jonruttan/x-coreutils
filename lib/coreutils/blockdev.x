@@ -23,7 +23,7 @@
   cu-blk-sszget cu-fs-ioctl)
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/prims byte-len cu-err-label cu-int->str cu-ptr-ref cu-str->ptr file-close file-write
-  libc-strerror string-append substring)
+  libc-strerror string-append string=? substring)
 (import coreutils/strings cu-range-number)
 (import coreutils/xatonum cu-ull->str)
 

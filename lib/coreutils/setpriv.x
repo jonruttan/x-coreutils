@@ -19,8 +19,8 @@
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/inetd in-call)
 (import coreutils/prims bit-and bit-or bit-shl bit-xor byte-at byte-len cu-err-label
-  cu-int->str cu-ptr-ref cu-stdin-to-command! cu-str->ptr file-err-sym
-  file-err-text file-write libc-strerror string-append string=? substring
+  cu-int->str cu-ptr-ref cu-stdin-to-command! cu-str->ptr file-err-sym file-err-text
+  file-write length libc-strerror map string-append string=? substring
   sys-exec-or-err sys-exit sys-getegid sys-geteuid sys-getgid sys-getgroups
   sys-getuid)
 
