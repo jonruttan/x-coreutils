@@ -31,10 +31,10 @@
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/inetd in-call in-dontwait)
 (import coreutils/prims byte-at byte-len char->integer cu-err-label cu-int->ptr
-  cu-int->str cu-libc-sym cu-ptr-call cu-ptr-ref cu-ptr-set! cu-str->ptr
-  file-close file-read-all file-write libc-strerror string-append string=?
-  substring sys-exec sys-exit sys-fork sys-getenv sys-kill sys-pipe sys-setenv
-  sys-wait-status)
+  cu-int->str cu-libc-sym cu-ptr-call cu-ptr-ref cu-ptr-set!
+  cu-stdin-to-command! cu-str->ptr file-close file-read-all file-write
+  libc-strerror map string-append string=? substring sys-exec sys-exit sys-fork
+  sys-getenv sys-kill sys-pipe sys-setenv sys-wait-status)
 (import coreutils/telnetd td-ptr->int)
 (import coreutils/udhcp ud-child? ud-daemonize! ud-die ud-end ud-error ud-info
   ud-logging! ud-process-reset! ud-remove-pidfile ud-status ud-strtou
