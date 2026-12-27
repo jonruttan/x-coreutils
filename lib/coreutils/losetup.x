@@ -26,7 +26,8 @@
 (import coreutils/fsioctl cu-fs-ioctl cu-fs-ioctl-answer)
 (import coreutils/inet inet-set! inet-zeros)
 (import coreutils/prims byte-at byte-len cu-err-label cu-int->ptr cu-int->str cu-ptr->str cu-ptr-ref cu-ptr-set!
-  cu-str->ptr cu-sweep-at cu-sweep-lines file-close file-write libc-strerror reverse string-append)
+  cu-str->ptr cu-sweep-at cu-sweep-lines file-close file-write length libc-strerror reverse string-append
+  string=?)
 (import coreutils/readdir cu-stat-type)
 (import coreutils/telnetd td-ptr->int)
 (import coreutils/xatonum cu-ull->str cu-xatoull)
