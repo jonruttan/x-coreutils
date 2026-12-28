@@ -3041,6 +3041,27 @@ stderr:
 status 0
 ```
 
+### lzop
+
+```cu
+(run (list "lzop" "--help") "")
+```
+---
+```output
+Usage: lzop [-cfUvd123456789CF] [FILE]...|
+|
+	-1..9	Compression level|
+	-d	Decompress|
+	-c	Write to stdout|
+	-f	Force|
+	-U	Delete input files|
+	-v	Verbose|
+	-F	Don't store or verify checksum|
+	-C	Also write checksum of compressed block|
+stderr:
+status 0
+```
+
 ### unlzop
 
 ```cu

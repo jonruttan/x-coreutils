@@ -113,6 +113,7 @@
     (list "lzma" (%letters "dcfkt"))
     (list "uncompress" (%letters "cf"))
     (list "unlzop" (%letters "cfUvtF"))
+    (list "lzop" (%letters "cfUvd123456789CF"))
     (list "lzopcat" (%letters "vF"))
     (list "unxz" (%letters "cfkt"))
     (list "xzcat" ())
