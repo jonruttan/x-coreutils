@@ -1927,6 +1927,20 @@
                                     "--getsize64" "--getra" "--flushbufs" "--rereadpt"))
             (%cu-hidden-args (list "--setbsz" "--setra"))))
         (lit none)))
+    ; -c, -d and -a are in the usage's first lines, not its list
+    (pair "losetup"
+      (list
+        (Opts declare "losetup"
+          "[-rP] [-o OFS] {-f|LOOPDEV} FILE: associate loop devices\n\tlosetup -c LOOPDEV: reread file size\n\tlosetup -d LOOPDEV: disassociate\n\tlosetup -a: show status\n\tlosetup -f: show next free loop device"
+          ()
+          (list
+            (Opts arg "-o" "OFS" "Start OFS bytes into FILE")
+            (Opts flag "-P" "Scan for partitions")
+            (Opts flag "-r" "Read-only")
+            (Opts flag "-f" "Show/use next free loop device")
+            (Opts hidden (Opts flag "-c" ""))
+            (Opts hidden (Opts flag "-d" ""))
+            (Opts hidden (Opts flag "-a" ""))))))
     (pair "fallocate"
       (list
         (Opts declare "fallocate" "[-o OFS] -l LEN FILE"

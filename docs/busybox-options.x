@@ -150,6 +150,7 @@
     (list "logread" (%letters "fF"))
     (list "syslogd" (%letters "nRLCKOsblStDfm"))
     (list "logname" ())
+    (list "losetup" (%letters "cdPofar"))
     (list "ls" (%letters "1AaCxdLHRFplinshrSXvctuw"))
     (list "lsattr" (%letters "Radlpv"))
     (list "lsmod" ())
