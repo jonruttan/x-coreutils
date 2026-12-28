@@ -26,9 +26,10 @@
 
 (module coreutils/stty)
 
-(import coreutils/prims byte-at byte-len cu-err-label cu-hexs cu-int->str
-  cu-stdin-to-command! file-close file-err-text file-open-err file-write
-  hx-strtoul libc-strerror string-append string=? substring sys-getenv sys-isatty)
+(import coreutils/prims append bit-shl byte-at byte-len cu-err-label cu-hexs
+  cu-int->str cu-stdin-to-command! file-close file-err-text file-open-err
+  file-write filter hx-strtoul length libc-strerror map reverse string-append
+  string=? substring sys-getenv sys-isatty)
 (import coreutils/vi vi-dim)
 
 (import x/repl/term)
@@ -146,13 +147,18 @@
 
 ; --- numbers -------------------------------------------------------------------
 
+; the most an unsigned long holds that a word holds too: busybox reads numbers
+; and -g's fields as unsigned long.  Built below the sign bit, so it overflows
+; nothing; a literal past the word reads as another number in the bundle's image.
+(def %st-ulong-max (+ (* 2 (- (bit-shl 1 (- (* 8 %word-size) 2)) 1)) 1))
+
 ; S as busybox's xatoul_range_sfx reads it: decimal digits, then where SFX? one
 ; of b (512), k and B (1024), from LO to HI
 (def %st-number
   (fn (_ s lo hi sfx?)
     (def n (byte-len s))
     (def r (if (if (> n 0) (if (>= (byte-at s 0) #\0) (<= (byte-at s 0) #\9) #f) #f)
-             (hx-strtoul s 0 10 18446744073709551615) (pair () 0)))
+             (hx-strtoul s 0 10 %st-ulong-max) (pair () 0)))
     (def tail (if (= (rest r) 0) "" (substring s (rest r) n)))
     (def mult (match ((string=? tail "") 1)
                      ((not sfx?) ())
@@ -195,7 +201,7 @@
       (fn (_ f)
         (def n (byte-len f))
         (if (= n 0) ()
-          (let ((r (hx-strtoul f 0 16 18446744073709551615)))
+          (let ((r (hx-strtoul f 0 16 %st-ulong-max)))
             (if (if (= (rest r) n) (not (null? (first r))) #f) (first r) ())))))
     (if (not (= (List length fields) (+ 4 (Term nccs)))) ()
       (let ((ws (List map hex fields)))
