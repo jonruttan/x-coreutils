@@ -2085,7 +2085,7 @@
         (lit leading)))
     (pair "tar"
       (list
-        (Opts declare "tar" "c|x|t [-zahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]..."
+        (Opts declare "tar" "c|x|t [-zJjahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]..."
           "Create, extract, or list files from a tar file"
           (list
             (Opts text "\tc\tCreate")
@@ -2099,6 +2099,9 @@
             (Opts text "\t-o\tDon't restore user:group")
             (Opts text "\t-k\tDon't replace existing files")
             (Opts text "\t-z\t(De)compress using gzip")
+            (Opts text "\t-J\t(De)compress using xz")
+            (Opts text "\t-j\t(De)compress using bzip2")
+            (Opts text "\t--lzma\t(De)compress using lzma")
             (Opts text "\t-a\t(De)compress based on extension")
             (Opts text "\t-h\tFollow symlinks")
             (Opts text "\t-T FILE\tFile with names to include")
@@ -2109,6 +2112,7 @@
             (Opts text "\t--no-recursion\t\tDon't descend in directories")
             (Opts text "\t--numeric-owner\t\tUse numeric user:group")
             (Opts text "\t--no-same-permissions\tDon't restore access permissions")
+            (Opts text "\t--to-command COMMAND\tPipe files to COMMAND")
             (Opts hidden (Opts arg "-f" "FILE" ""))
             (Opts hidden (Opts arg "-C" "DIR" ""))
             (Opts hidden (Opts flag "-v" ""))
@@ -2118,12 +2122,19 @@
             (Opts hidden (Opts flag "-k" ""))
             (Opts hidden (Opts flag "-z" ""))
             (Opts hidden (Opts flag "--gzip" ""))
+            (Opts hidden (Opts flag "-J" ""))
+            (Opts hidden (Opts flag "--xz" ""))
+            (Opts hidden (Opts flag "-j" ""))
+            (Opts hidden (Opts flag "--bzip2" ""))
+            (Opts hidden (Opts flag "--lzma" ""))
             (Opts hidden (Opts flag "-a" ""))
+            (Opts hidden (Opts flag "--auto-compress" ""))
             (Opts hidden (Opts flag "-h" ""))
             (Opts hidden (Opts arg "-T" "FILE" ""))
             (Opts hidden (Opts arg "-X" "FILE" ""))
             (Opts hidden (Opts arg "--exclude" "PATTERN" ""))
             (Opts hidden (Opts arg "--strip-components" "NUM" ""))
+            (Opts hidden (Opts arg "--to-command" "COMMAND" ""))
             (Opts hidden (Opts flag "-c" ""))
             (Opts hidden (Opts flag "-x" ""))
             (Opts hidden (Opts flag "-t" ""))

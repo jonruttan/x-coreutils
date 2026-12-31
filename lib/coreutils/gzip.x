@@ -404,15 +404,20 @@
           (if first? (%gz-die name "invalid magic") ()))))
     (go #t)))
 
+; A bzip2 stream to FD at LEVEL: N bytes of BUF packed into it, FINAL for the
+; last
+(def %bz-packer
+  (fn (_ fd level)
+    (def z (Bzip2 stream level))
+    (fn (_ buf n final)
+      (let ((r (Bzip2 feed z buf 0 n final)))
+        (%gz-write! fd (first r) (first (rest r)))))))
+
 ; SRC's pieces as one bzip2 stream to FD at LEVEL, as busybox's bzip2 writes
 ; them: each piece fed as it comes, and an empty last piece writes the rest
 (def %bz-pack!
   (fn (_ src fd level)
-    (def z (Bzip2 stream level))
-    (def put
-      (fn (_ buf n final)
-        (let ((r (Bzip2 feed z buf 0 n final)))
-          (%gz-write! fd (first r) (first (rest r))))))
+    (def put (%bz-packer fd level))
     (def feed
       (fn (self)
         (let ((p (src)))
@@ -1065,40 +1070,24 @@
           (#t (self (rest l))))))
     (go argv)))
 
-; --- tar's z ------------------------------------------------------------------------
+; --- tar's archives -----------------------------------------------------------------
 
-; SRC's pieces inflated for tar, as busybox's child gunzip hands them over: an
-; error is said, under tar's name, and the data ends there, for tar to say
-; what it makes of that.
-(def gz-tar-pieces
-  (fn (_ src)
-    (def pieces (%gz-inflate-pieces "tar" src (list 0)))
-    (def over (list #f))
-    (def none (str-make-raw 1))
-    (fn (_ . how)
-      (match
-        ((pair? how) (src (first how)))
-        ((first over) (pair none 0))
-        (#t (guard (e (if (eq? (cu-err-label e) (lit gzip))
-                        (do (file-write 2 (string-append (e msg) "\n"))
-                            (%set-first! over #t)
-                            (pair none 0))
-                        (error e)))
-              (pieces)))))))
+; A writer of an archive packed to FD as FORM, gz or bz2, a piece at a time:
+; (WRITE . CLOSE), WRITE given a run (TEXT . COUNT)
+(def gz-packer
+  (fn (_ form fd)
+    (match
+      ((eq? form (lit gz))
+        (let ((k (gz-sink fd)))
+          (pair (fn (_ r) (gz-sink-write! k (first r) (rest r))) (fn (_) (gz-sink-close! k)))))
+      (#t
+        (let ((put (%bz-packer fd 9)))
+          (pair (fn (_ r) (put (first r) (rest r) #f)) (fn (_) (put "" 0 #t))))))))
 
-; SRC with its first piece looked at: (GZIP? . SOURCE), the source handing
-; that piece out again first
-(def gz-sniff
-  (fn (_ src)
-    (let ((p (src)))
-      (if (Err err? p) (pair #f (fn (_ . how) (if (pair? how) (src (first how)) p)))
-        (let ((again (list #t)))
-          (pair (if (>= (rest p) 2)
-                  (if (= (char->integer (byte-at (first p) 0)) 31)
-                    (= (char->integer (byte-at (first p) 1)) 139) #f) #f)
-                (fn (_ . how)
-                  (if (pair? how) (src (first how))
-                    (if (first again) (do (%set-first! again #f) p) (src))))))))))
+; the form the run P, an archive's first bytes, is packed in, as
+; setup_unzip_on_fd tells it from the magic: gz, bz2, xz, short where it is
+; cut short, or nil
+(def gz-magic (fn (_ p) (if (< (rest p) 2) (lit short) (%gz-form p))))
 
 ; --- an rpm's payload --------------------------------------------------------------
 
@@ -1170,5 +1159,5 @@
                 ((eq? (first how) (lit close)) (do (c (lit close)) (sys-wait pid)))
                 (#t (c (first how))))))))))
 
-(provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzop cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-sink
-  gz-sink-close! gz-sink-write! gz-sniff gz-tar-pieces gz-unpack-to gz-unpacked-pieces)
+(provide coreutils/gzip cu-bunzip2 cu-bzcat cu-bzip2 cu-gunzip cu-gzip cu-lzcat cu-lzma cu-lzop cu-lzopcat cu-uncompress cu-unlzma cu-unlzop cu-unxz cu-xz cu-xzcat cu-zcat gz-at gz-copy gz-ends? gz-magic gz-packer
+  gz-unpack-to gz-unpacked-pieces)

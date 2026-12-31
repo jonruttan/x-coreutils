@@ -471,7 +471,7 @@ status 1
 ---
 ```output
 stderr:
-Usage: tar c|x|t [-zahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]...
+Usage: tar c|x|t [-zJjahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]...
 
 Create, extract, or list files from a tar file
 
@@ -486,6 +486,9 @@ Create, extract, or list files from a tar file
 	-o	Don't restore user:group
 	-k	Don't replace existing files
 	-z	(De)compress using gzip
+	-J	(De)compress using xz
+	-j	(De)compress using bzip2
+	--lzma	(De)compress using lzma
 	-a	(De)compress based on extension
 	-h	Follow symlinks
 	-T FILE	File with names to include
@@ -496,9 +499,10 @@ Create, extract, or list files from a tar file
 	--no-recursion		Don't descend in directories
 	--numeric-owner		Use numeric user:group
 	--no-same-permissions	Don't restore access permissions
+	--to-command COMMAND	Pipe files to COMMAND
 status 1
 stderr:
-Usage: tar c|x|t [-zahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]...
+Usage: tar c|x|t [-zJjahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]...
 
 Create, extract, or list files from a tar file
 
@@ -513,6 +517,9 @@ Create, extract, or list files from a tar file
 	-o	Don't restore user:group
 	-k	Don't replace existing files
 	-z	(De)compress using gzip
+	-J	(De)compress using xz
+	-j	(De)compress using bzip2
+	--lzma	(De)compress using lzma
 	-a	(De)compress based on extension
 	-h	Follow symlinks
 	-T FILE	File with names to include
@@ -523,6 +530,7 @@ Create, extract, or list files from a tar file
 	--no-recursion		Don't descend in directories
 	--numeric-owner		Use numeric user:group
 	--no-same-permissions	Don't restore access permissions
+	--to-command COMMAND	Pipe files to COMMAND
 status 1
 ```
 
