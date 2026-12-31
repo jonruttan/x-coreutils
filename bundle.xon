@@ -119,6 +119,6 @@
 ; (lib/coreutils/gzip.x); v0.71.0 compiles its block loop (x-lang#1613).
 ;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
-(requires-release "v0.71.0")
+(requires-release "v0.73.0")
 
 (entry run)
