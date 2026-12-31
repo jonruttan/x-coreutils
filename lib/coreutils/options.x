@@ -1904,6 +1904,12 @@
             (Opts arg "-l" "LEN" "Number of bytes to discard")
             (Opts flag "-s" "Perform a secure discard")
             (Opts hidden (Opts flag "-f" ""))))))
+    (pair "blkid"
+      (list
+        (Opts declare "blkid" "[BLOCKDEV]..."
+          "Print UUIDs of all filesystems"
+          (list))
+        (lit none)))
     ; read by hand: one --name of bdcmd_names; --getsize is taken, and
     ; busybox's usage leaves it out
     (pair "blockdev"

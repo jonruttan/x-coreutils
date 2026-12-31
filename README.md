@@ -21,6 +21,7 @@ line:
     bc
     basename
     blkdiscard
+    blkid
     blockdev
     brctl
     bunzip2
@@ -412,6 +413,7 @@ The applets tested there so far:
 - `arp`
 - `arping`
 - `blkdiscard`
+- `blkid`
 - `blockdev`
 - `brctl`
 - `chattr`
@@ -475,6 +477,7 @@ The applets tested there so far:
     lib/coreutils/bc.x           bc: the arbitrary-precision calculator language, read a statement at a time and run
     lib/coreutils/bcnum.x        bc's numbers and their printing, which bc and dc share
     lib/coreutils/blkdiscard.x   blkdiscard: a block device's sectors discarded by BLKDISCARD or BLKSECDISCARD
+    lib/coreutils/blkid.x        blkid: the label, UUID and type of the volumes named, or of every device under /dev
     lib/coreutils/blockdev.x     blockdev: a block device's read-only flag, sizes and readahead, each ioctl by its name
     lib/coreutils/brctl.x        brctl: bridges made and joined through the SIOCBR ioctls, set and shown through /sys/class/net
     lib/coreutils/cal.x          cal: a month or a year, Julian to 1752
@@ -618,6 +621,7 @@ The applets tested there so far:
     lib/coreutils/vi-undo.x      vi's u and .: the undo stack and the keys . replays
     lib/coreutils/vi.x           vi: busybox's editor -- its buffer, screen, keys, files
     lib/coreutils/vmstat.x       vmstat, and the compact numbers and %.2f the counter applets share
+    lib/coreutils/volumeid.x     what a volume holds: its type, label and UUID, by a probe for each filesystem busybox knows
     lib/coreutils/walk.x         the directory walk the recursive applets share
     lib/coreutils/watch.x        watch: a command run every period under a header, through sh -c or exec
     lib/coreutils/who.x          id whoami logname groups uname arch nproc nice chroot, who w users

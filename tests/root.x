@@ -17,6 +17,7 @@
 (import coreutils/base32 cu-base32)
 (import coreutils/bc cu-bc)
 (import coreutils/blkdiscard cu-blkdiscard)
+(import coreutils/blkid cu-blkid)
 (import coreutils/blockdev cu-blockdev)
 (import coreutils/bcnum bn-abs bn-add bn-at bn-big% bn-big* bn-big+ bn-big-
   bn-big/ bn-big< bn-big= bn-char! bn-cmp bn-col bn-col! bn-cut bn-die
