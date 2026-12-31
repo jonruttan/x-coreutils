@@ -70,6 +70,7 @@ line:
     fallocate
     false
     find
+    findfs
     flock
     fold
     free
@@ -422,6 +423,7 @@ The applets tested there so far:
 - `dmesg`
 - `ether-wake`
 - `fallocate`
+- `findfs`
 - `fsfreeze`
 - `fstrim`
 - `ifconfig`
@@ -505,6 +507,7 @@ The applets tested there so far:
     lib/coreutils/fakeidentd.x   fakeidentd: the same ident answer for every query, -i, -w or a listener
     lib/coreutils/fallocate.x    fallocate: LEN bytes set aside for FILE from OFS, posix_fallocate or Darwin's F_PREALLOCATE
     lib/coreutils/find.x         find: the expression grammar, and the walk it drives
+    lib/coreutils/findfs.x       findfs: the device that holds the volume with a label or a UUID
     lib/coreutils/fmt-lex.x      one reader for the format strings of printf, date and stat
     lib/coreutils/fs.x           cat cp mv rm mkdir rmdir ln
     lib/coreutils/fs2.x          touch pwd install mktemp cmp
