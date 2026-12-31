@@ -588,7 +588,7 @@ The applets tested there so far:
     lib/coreutils/sysctl.x       sysctl: the kernel's parameters, read and written under /proc/sys
     lib/coreutils/sysinfo.x      hostname, dnsdomainname, hostid, mountpoint, mknod, mesg, renice, ts, through libc
     lib/coreutils/syslogd.x      syslogd: the system log daemon, /dev/log to files, the shared buffer, /dev/kmsg or UDP
-    lib/coreutils/tar.x          tar: ustar archives listed, extracted and made, z through gzip
+    lib/coreutils/tar.x          tar: ustar archives listed, extracted and made, unpacked and packed through gzip.x
     lib/coreutils/taskset.x      taskset: a process's CPU affinity shown and set, as a mask or a list
     lib/coreutils/tcpsvd.x       tcpsvd and udpsvd: a program run for each connection or sender
     lib/coreutils/telnet.x       telnet: a terminal on a TELNET connection, its options and escape menu
