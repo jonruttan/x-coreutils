@@ -11,7 +11,9 @@
 ; -i puts each .deb named in: its control files to /var/lib/dpkg/info, its
 ; preinst run, its data unpacked over / and listed, then, once all are
 ; unpacked, each one's postinst run.  -u stops before the postinst;
-; --configure runs it for packages already unpacked.  The dependencies are
+; --configure runs it for packages already unpacked.  -r runs a package's
+; prerm and removes its files but its configuration files and postrm; -P
+; removes those too, and runs the postrm.  The dependencies are
 ; checked first, unless -F depends or --force-depends; a package installed
 ; is removed before the new one is unpacked.  The status file is written
 ; again at the end, the old one kept as status.udeb.bak.
@@ -848,6 +850,11 @@
 ; every control file of PKG
 (def %dk-all-control (fn (_ pkg) (map (fn (_ k) (%dk-info-file pkg k)) %dk-control-files)))
 
+; NAMES removed but those in EXCLUDE, in passes until one removes nothing: a
+; directory goes once it is empty
+(def %dk-remove-listed!
+  (fn (self names exclude) (if (%dk-remove-names! names exclude) (self names exclude) ())))
+
 ; remove_package: the files of the package in slot P gone, its
 ; configuration files kept, its status config-files
 (def %dk-remove!
@@ -858,11 +865,24 @@
     (def conf-file (%dk-info-file name "conffiles"))
     (do (if noisy (file-write 1 (%str-concat (list "Removing " name " (" (%dk-package-version db p) ")...\n"))) ())
         (%dk-script! name "prerm")
-        (let ((names (%dk-lines list-file)) (keep (%dk-lines conf-file)))
-          (let ((passes (fn (self) (if (%dk-remove-names! names keep) (self) ())))) (passes)))
+        (%dk-remove-listed! (%dk-lines list-file) (%dk-lines conf-file))
         (%dk-remove-names! (%dk-all-control name) (list conf-file (%dk-info-file name "postrm")))
         (guard (e ()) (file-rename conf-file list-file))
         (%dk-set-status! db s "config-files" 3))))
+
+; purge_package: every file of the package in slot P gone, its configuration
+; files too, its postrm run and removed last, its status not-installed
+(def %dk-purge!
+  (fn (_ db p)
+    (def name (%dk-package-name db p))
+    (def control (%dk-all-control name))
+    (do (file-write 1 (%str-concat (list "Purging " name " (" (%dk-package-version db p) ")...\n")))
+        (%dk-script! name "prerm")
+        (%dk-remove-listed! (%dk-lines (%dk-info-file name "list")) ())
+        (%dk-remove-names! control (list (%dk-info-file name "postrm")))
+        (%dk-script! name "postrm")
+        (%dk-remove-names! control ())
+        (%dk-set-status! db (%dk-status-slot db name) "not-installed" 3))))
 
 ; --- putting a package in -----------------------------------------------------------------
 
@@ -1033,22 +1053,46 @@
     (if (null? (%dk-package db p)) (%dk-die (%str-concat (list "package " name " is uninstalled or unknown")))
       (vec-build 3 (fn (_ i) (if (= i 2) p ()))))))
 
-; -i, -u or -C on the OPS named
+; the package named NAME, wanted gone: its want flag made WANT, or the run
+; ended where its state is one of GONE, said as already DONE
+(def %dk-unwanted!
+  (fn (_ db name want gone done)
+    (def d (%dk-installed db name))
+    (def s (%dk-status-of-package db (vec-ref d 2)))
+    (def state (%dk-word db s 3))
+    (if (pair? (filter (fn (_ g) (string=? g state)) gone))
+      (%dk-die (%str-concat (list (%dk-package-name db (vec-ref d 2)) " is already " done)))
+      (do (%dk-set-status! db s want 1) d))))
+
+; -i, -u, -C, -r or -P on the OPS named
 (def %dk-act
   (fn (_ db cmd ops depends confold confnew)
     (def debs
       (filter (fn (_ d) (not (null? d)))
-        (map (fn (_ op) (if (eq? cmd (lit configure)) (%dk-installed db op) (%dk-deb! db op))) ops)))
+        (map (fn (_ op)
+               (match
+                 ((eq? cmd (lit configure)) (%dk-installed db op))
+                 ((eq? cmd (lit remove))
+                   (%dk-unwanted! db op "deinstall" (list "not-installed" "config-files") "removed"))
+                 ((eq? cmd (lit purge)) (%dk-unwanted! db op "purge" (list "not-installed") "purged"))
+                 (#t (%dk-deb! db op))))
+             ops)))
     (do (if (null? debs) (%dk-die "no package files specified") ())
         (if depends () (%dk-check-deps! db debs))
-        (map (fn (_ d) (if (eq? cmd (lit configure)) (%dk-configure! db d) (%dk-unpack! db d confold confnew))) debs)
+        (map (fn (_ d)
+               (match
+                 ((eq? cmd (lit configure)) (%dk-configure! db d))
+                 ((eq? cmd (lit remove)) (%dk-remove! db (vec-ref d 2) #t))
+                 ((eq? cmd (lit purge)) (%dk-purge! db (vec-ref d 2)))
+                 (#t (%dk-unpack! db d confold confnew))))
+             debs)
         (if (eq? cmd (lit install)) (map (fn (_ d) (%dk-configure! db d)) debs) ())
         (%dk-write-status! db debs)
         0)))
 
 ; --- the run ----------------------------------------------------------------------------
 
-; dpkg -l [PATTERN], -i or -u FILE..., --configure PACKAGE...
+; dpkg -l [PATTERN], -i or -u FILE..., --configure, -r or -P PACKAGE...
 (def cu-dpkg
   (fn (_ argv stdin-thunk)
     (%dk-guarded
@@ -1060,7 +1104,9 @@
                                 (list (pair (lit list) (pair "-l" "--list"))
                                       (pair (lit install) (pair "-i" "--install"))
                                       (pair (lit unpack) (pair "-u" "--unpack"))
-                                      (pair (lit configure) (pair "-C" "--configure")))))
+                                      (pair (lit configure) (pair "-C" "--configure"))
+                                      (pair (lit remove) (pair "-r" "--remove"))
+                                      (pair (lit purge) (pair "-P" "--purge")))))
                   (ops (Opts operands o)))
               (match
                 ((if (null? force) #f

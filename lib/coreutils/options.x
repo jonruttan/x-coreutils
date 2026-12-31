@@ -2943,6 +2943,8 @@
             (Opts hidden (Opts flag "-l" "--list" ""))
             (Opts hidden (Opts flag "-C" "--configure" ""))
             (Opts hidden (Opts flag "-u" "--unpack" ""))
+            (Opts hidden (Opts flag "-r" "--remove" ""))
+            (Opts hidden (Opts flag "-P" "--purge" ""))
             (Opts hidden (Opts arg "-F" "--force" "OPT" ""))
             (Opts hidden (Opts flag "--force-depends" ""))
             (Opts hidden (Opts flag "--force-confnew" ""))

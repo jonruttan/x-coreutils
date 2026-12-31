@@ -1,7 +1,7 @@
 # @weight 2
-# @timeout-scale 4
+# @timeout-scale 6
 
-busybox's dpkg -i, -u and --configure (archival/dpkg.c) against
+busybox's dpkg -i, -u, --configure, -r and -P (archival/dpkg.c) against
 busybox-extra's, as root, in the container's own root, where a package is
 put.  `hello.deb` holds a program, a link to it, an absolute link (held
 back and made last) and a configuration file, with the four scripts, each
@@ -365,6 +365,216 @@ they differ.
 
 ```cu
 (dk-case "none" ":" (list "dpkg" "-i" "hello.deb"))
+```
+---
+    same
+
+## taking packages out
+
+### -r: the files gone, the configuration file kept
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### --remove with the configuration file edited
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; echo edited > /etc/hello.conf" (list "dpkg" "--remove" "hello"))
+```
+---
+    same
+
+### -r with a file of another's in its directory
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; echo mine > /usr/share/hello/mine" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### -r of a package unpacked, not set up
+
+```cu
+(dk-case "empty" "$BB dpkg -u hello.deb" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### -r of a package removed already
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; $BB dpkg -r hello" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### -r of a package named twice
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb" (list "dpkg" "-r" "hello" "hello"))
+```
+---
+    same
+
+### -r of a package unknown
+
+```cu
+(dk-case "empty" ":" (list "dpkg" "-r" "zzz"))
+```
+---
+    same
+
+### -r of a package only provided
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb" (list "dpkg" "-r" "greeter"))
+```
+---
+    same
+
+### -r of a package another depends on
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb user.deb" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### -r of it with -F depends
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb user.deb" (list "dpkg" "-F" "depends" "-r" "hello"))
+```
+---
+    same
+
+### -r of both
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb user.deb" (list "dpkg" "-r" "hello" "user"))
+```
+---
+    same
+
+### -r with a prerm that fails
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; echo exit 3 > /var/lib/dpkg/info/hello.prerm" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### -r among other packages
+
+```cu
+(dk-case "base" "$BB dpkg -i hello.deb" (list "dpkg" "-r" "hello"))
+```
+---
+    same
+
+### -r of a package with no list
+
+```cu
+(dk-case "base" ":" (list "dpkg" "-r" "base"))
+```
+---
+    same
+
+### -P: every file gone, the postrm run
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb" (list "dpkg" "-P" "hello"))
+```
+---
+    same
+
+### --purge of a package removed
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; $BB dpkg -r hello" (list "dpkg" "--purge" "hello"))
+```
+---
+    same
+
+### -P of a package purged already
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; $BB dpkg -P hello" (list "dpkg" "-P" "hello"))
+```
+---
+    same
+
+### -P with a postrm that fails
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; echo exit 1 > /var/lib/dpkg/info/hello.postrm" (list "dpkg" "-P" "hello"))
+```
+---
+    same
+
+### -P of a package another depends on
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb user.deb" (list "dpkg" "-P" "hello"))
+```
+---
+    same
+
+### -P of a package with a section, among others
+
+```cu
+(dk-case "base" ":" (list "dpkg" "-P" "base"))
+```
+---
+    same
+
+### -r of a package not installed
+
+```cu
+(dk-case "base" ":" (list "dpkg" "-r" "gone"))
+```
+---
+    same
+
+### -i after -r, the configuration file there
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; $BB dpkg -r hello" (list "dpkg" "-i" "hello2.deb"))
+```
+---
+    same
+
+### -i after -P
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; $BB dpkg -P hello" (list "dpkg" "-i" "hello.deb"))
+```
+---
+    same
+
+### -l after -r
+
+```cu
+(dk-case "empty" "$BB dpkg -i hello.deb; $BB dpkg -r hello" (list "dpkg" "-l"))
+```
+---
+    same
+
+### -r with no package
+
+```cu
+(dk-case "empty" ":" (list "dpkg" "-r"))
+```
+---
+    same
+
+### -r and -P: the usage
+
+```cu
+(dk-case "empty" ":" (list "dpkg" "-r" "-P" "hello"))
 ```
 ---
     same
