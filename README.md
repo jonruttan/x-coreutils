@@ -496,7 +496,7 @@ The applets tested there so far:
     lib/coreutils/dmesg.x        dmesg: the kernel's ring, through klogctl, printed or cleared
     lib/coreutils/dns.x          nslookup: busybox's DNS client, its queries and replies in x
     lib/coreutils/dnsd.x         dnsd: busybox's small static DNS server, A and PTR from a config file
-    lib/coreutils/dpkg.x         dpkg -l, -i, -u, -C: packages listed from /var/lib/dpkg/status, unpacked and set up as busybox does
+    lib/coreutils/dpkg.x         dpkg: packages listed from /var/lib/dpkg/status, unpacked, set up, removed and purged as busybox does
     lib/coreutils/dpkgdeb.x      dpkg-deb: a .deb's control and data listed and unpacked through tar.x, ar.x and gzip.x
     lib/coreutils/dump.x         busybox's dump engine: hexdump's format language, blocks, * lines
     lib/coreutils/dumpleases.x   dumpleases: the leases of a udhcpd lease file, time left or when each ends
@@ -591,7 +591,7 @@ The applets tested there so far:
     lib/coreutils/sysctl.x       sysctl: the kernel's parameters, read and written under /proc/sys
     lib/coreutils/sysinfo.x      hostname, dnsdomainname, hostid, mountpoint, mknod, mesg, renice, ts, through libc
     lib/coreutils/syslogd.x      syslogd: the system log daemon, /dev/log to files, the shared buffer, /dev/kmsg or UDP
-    lib/coreutils/tar.x          tar: ustar archives listed, extracted and made, z through gzip
+    lib/coreutils/tar.x          tar: ustar archives listed, extracted and made, unpacked and packed through gzip.x
     lib/coreutils/taskset.x      taskset: a process's CPU affinity shown and set, as a mask or a list
     lib/coreutils/tcpsvd.x       tcpsvd and udpsvd: a program run for each connection or sender
     lib/coreutils/telnet.x       telnet: a terminal on a TELNET connection, its options and escape menu

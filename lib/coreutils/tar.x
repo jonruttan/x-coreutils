@@ -12,10 +12,15 @@
 ; directory first, v names what is done (twice, or with t, in ls -l's form),
 ; O writes the members' contents to standard output.  The archive is ustar
 ; with GNU's long names (an L or K block before the header) and busybox reads
-; pax headers' path and linkpath too.  z reads and writes it through gzip
-; (lib/coreutils/gzip.x), as does a with a name ending gz; data beginning with gzip's
-; magic is read through it without z, as busybox finds it.
+; pax headers' path and linkpath too.  z, j, J and --lzma read it through gzip,
+; bzip2, xz and lzma (lib/coreutils/gzip.x), unpacked by a child into a pipe, as does a
+; name ending .lzma; without them an archive in a file is known by its magic
+; once its first block is no header.  c packs it through gzip or bzip2, and
+; through the xz or lzma on PATH, as busybox does, having only their unpackers;
+; a picks one from the archive's name.
 ;
+; --to-command runs a command through the shell for each file, the file's
+; contents its standard input and what it is in TAR_ variables.
 ; Members are matched against the names given as busybox's find_list_entry2
 ; does: a glob against as many leading parts of the path as the glob has
 ; parts.  --exclude and -X leave members out; on c they match as fnmatch's
@@ -37,18 +42,20 @@
 (import coreutils/find cu-glob-class cu-glob?)
 (import coreutils/fs2 cu-mkdir-p!)
 (import coreutils/fs3 cu-dev-major cu-dev-minor cu-perm-string)
-(import coreutils/gzip gz-ends? gz-sink gz-sink-close! gz-sink-write! gz-sniff
-  gz-tar-pieces)
+(import coreutils/gzip gz-ends? gz-magic gz-packer gz-unpacked-pieces)
 (import coreutils/prims append byte-at byte-len cal/ cu-err-label cu-int->str
   cu-libc-sym cu-lines cu-member-s? cu-mode-file-type cu-ptr-call cu-ptr-set!
-  cu-stat-get cu-str->ptr cu-sweep-lines cu-sweep-tick! file-chmod file-chown
-  file-close file-err-text file-link file-list-dir file-lstat-file-type
+  cu-sig-ign cu-stat-get cu-str->ptr cu-sweep-lines cu-sweep-tick! file-chmod file-chown
+  file-close file-err-text file-exists? file-fstat-full file-link file-list-dir file-lstat-file-type
   file-lstat-full file-open-err file-readlink file-set-times file-stat-full
   file-symlink file-unlink file-write file-write-run filter length map reverse
-  str-make-raw string-append string=? substring sys-getcwd sys-group-id
-  sys-group-name sys-user-id sys-user-name vec-build vec-ref vec-set!)
+  str-make-raw string-append string=? substring sys-close sys-dup2
+  sys-exec-or-err sys-exit sys-fork sys-getcwd sys-getenv sys-group-id
+  sys-group-name sys-pipe sys-setenv sys-signal sys-user-id sys-user-name
+  sys-user-shell sys-wait sys-wait-status vec-build vec-ref vec-set!)
 (import coreutils/strings cu-range-number)
-(import coreutils/text cu-num-prefix cu-pad-left cu-pad-zero cu-pieces cu-run-part cu-run-text)
+(import coreutils/text cu-num-prefix cu-pad-left cu-pad-zero cu-pieces cu-run-part cu-run-text
+  cu-split-byte)
 
 (import x/core/doors ptr->int)
 (def %tar-c-memcpy ())
@@ -87,9 +94,27 @@
 ; --- the archive's bytes ---------------------------------------------------------
 
 ; A reader of SRC's pieces, in a vector: the source, the piece being read,
-; where in it, and the bytes read in all.
+; where in it, the bytes read in all, and what the archive is: a file to jump in
+; (jump) or only read (read), either of which may be found packed; packed, and
+; unpacked by a child (packed); or anything else (#f).
 (def tar-reader
-  (fn (_ src) (vec-build 4 (fn (_ i) (match ((= i 0) src) ((= i 3) 0) (#t ()))))))
+  (fn (_ src)
+    (vec-build 5 (fn (_ i) (match ((= i 0) src) ((= i 3) 0) ((= i 4) #f) (#t ()))))))
+
+; RD's archive unpacked as FORM from the pieces of SRC, read from its start
+(def %tar-unpack!
+  (fn (_ rd form src)
+    (do (vec-set! rd 0 (gz-unpacked-pieces %tar-applet src form))
+        (vec-set! rd 1 ()) (vec-set! rd 2 ()) (vec-set! rd 3 0)
+        (vec-set! rd 4 (lit packed)))))
+
+; the pieces of SRC, the run P before them
+(def %tar-before
+  (fn (_ p src)
+    (def held (list #t))
+    (fn (_ . how)
+      (if (pair? how) (src (first how))
+        (if (first held) (do (%set-first! held #f) p) (src))))))
 
 ; what RD has not handed out yet, as a piece source
 (def tar-rest
@@ -138,10 +163,21 @@
 (def tar-copy-out!
   (fn (_ rd fd n) (%tar-take! rd n (fn (_ a m) (cu-ptr-call %tar-c-write fd a m)))))
 
+; N bytes passed over, as busybox seeks past them: in an archive it can jump in,
+; past the end too; in one it can only read, an end met first ends the run
+(def %tar-pass!
+  (fn (_ rd n)
+    (if (< (tar-skip! rd n) n) (if (eq? (vec-ref rd 4) (lit jump)) () (%tar-die "short read")) ())))
+
+; member M's data written to FD, or the run ended where there is not all of it
+(def %tar-copy-data!
+  (fn (_ rd fd m)
+    (if (< (tar-copy-out! rd fd (tm-size m)) (tm-size m)) (%tar-die "short read") ())))
+
 ; past the padding to the next 512-byte block
 (def %tar-align!
   (fn (_ rd)
-    (let ((r (% (vec-ref rd 3) 512))) (if (= r 0) () (tar-skip! rd (- 512 r))))))
+    (let ((r (% (vec-ref rd 3) 512))) (if (= r 0) () (%tar-pass! rd (- 512 r))))))
 
 ; --- a header's fields ------------------------------------------------------------
 
@@ -309,6 +345,17 @@
 ; end of the archive, (lit empty) for the first of the two empty blocks that
 ; end it, or the member.  ST holds the long name and link a GNU or pax block
 ; gave for the member after it, and whether the last block was empty.
+; RD's first GOT bytes, in H, are no header: the archive unpacked as their
+; magic tells it, as setup_unzip_on_fd does, or the run ended
+(def %tar-autodetect!
+  (fn (_ rd h got)
+    (def file? (tar-member? (vec-ref rd 4) (list (lit jump) (lit read))))
+    (def form (if (if file? (= (vec-ref rd 3) got) #f) (gz-magic (pair h got)) ()))
+    (match
+      ((null? form) (%tar-die "invalid tar magic"))
+      ((eq? form (lit short)) (%tar-die "short read"))
+      (#t (%tar-unpack! rd form (%tar-before (pair h got) (tar-rest rd)))))))
+
 (def %tar-header
   (fn (self rd st)
     (def h (str-make-raw 512))
@@ -317,10 +364,10 @@
           (match
             ((= got 0)
               (do (if (= (vec-ref rd 3) 0) (%tar-say "short read") ()) (lit end)))
-            ((< got 512) (%tar-die "invalid tar magic"))
+            ((< got 512) (do (%tar-autodetect! rd h got) (self rd st)))
             ((if (= (byte-at h 0) 0) (if (= (byte-at h 345) 0) (null? (vec-ref st 0)) #f) #f)
               (if (vec-ref st 2) (lit end) (do (vec-set! st 2 #t) (lit empty))))
-            ((not (%tar-magic-ok? h)) (%tar-die "invalid tar magic"))
+            ((not (%tar-magic-ok? h)) (do (%tar-autodetect! rd h got) (self rd st)))
             ((not (%tar-sum-ok? h)) (%tar-die "invalid tar header checksum"))
             (#t (do (vec-set! st 2 #f) (%tar-member self rd st h))))))))
 
@@ -385,7 +432,7 @@
 (def %tar-skip-header
   (fn (_ again rd st flag size)
     (do (%tar-say (%str-concat (list "warning: skipping header '" (bytes->str (list flag)) "'")))
-        (tar-skip! rd (* 512 (cal/ (+ size 511) 512)))
+        (%tar-pass! rd (* 512 (cal/ (+ size 511) 512)))
         (again rd st))))
 
 ; --- listing -----------------------------------------------------------------------
@@ -485,7 +532,7 @@
     (def dst (%tar-strip (tm-name m) strip))
     (def target (if (null? hard) () (%tar-strip hard strip)))
     (match
-      ((if (null? dst) #t (if (null? hard) #f (null? target))) (tar-skip! rd (tm-size m)))
+      ((if (null? dst) #t (if (null? hard) #f (null? target))) (%tar-pass! rd (tm-size m)))
       (#t
         (do (if (vec-ref t 11)
               (let ((sl (tar-last-slash dst)))
@@ -522,7 +569,7 @@
                       (& mode 4095))))
             (if (< fd 0)
               (%tar-die (%str-concat (list "can't open '" dst "': " (file-err-text (file-open-err fd dst)))))
-              (do (tar-copy-out! rd fd (tm-size m)) (file-close fd)))))
+              (do (%tar-copy-data! rd fd m) (file-close fd)))))
         ((= type 16384)
           (if (< (Sys %sign-fold (tar-mkdir dst (& mode 4095))) 0)
             (let ((why (tar-why (lit mkdir) dst)))
@@ -599,7 +646,7 @@
             ((eq? m (lit end)) (pair passed seen))
             ((eq? m (lit empty)) (self passed #t))
             ((not (%tar-wanted? t m))
-              (do (tar-skip! rd (tm-size m)) (self passed #t)))
+              (do (%tar-pass! rd (tm-size m)) (self passed #t)))
             (#t
               (do (match
                     ((= (%tar-verbose t) 1) (file-write listing (string-append (tar-printable (tm-name m)) "\n")))
@@ -610,9 +657,9 @@
                           ((not (symbol? (%tar-action t))) ((%tar-action t) m2 rd))
                           ((eq? (%tar-action t) (lit extract)) (%tar-extract! t rd m2))
                           ((eq? (%tar-action t) (lit stdout))
-                            (if (= (& (tm-mode m2) 61440) 32768) (tar-copy-out! rd 1 (tm-size m2))
-                              (tar-skip! rd (tm-size m2))))
-                          (#t (tar-skip! rd (tm-size m2))))
+                            (if (= (& (tm-mode m2) 61440) 32768) (%tar-copy-data! rd 1 m2)
+                              (%tar-pass! rd (tm-size m2))))
+                          (#t (%tar-pass! rd (tm-size m2))))
                         (cu-sweep-tick! cu-sweep-lines)
                         (self (pair (tm-name m2) passed) #t)))))))))
     (go () #f)))
@@ -679,16 +726,82 @@
                  ((= i 5) (not unlink)) ((= i 9) #t) (#t #f)))))
     (%tar-extract! t rd (vec-build 10 (fn (_ i) (if (= i 0) dst (vec-ref m i)))))))
 
+; --- --to-command -----------------------------------------------------------------------
+
+; busybox's get_shell_name: SHELL, or the user's login shell, or /bin/sh
+(def %tar-shell
+  (fn (_)
+    (def given? (fn (_ s) (if (null? s) #f (> (byte-len s) 0))))
+    (def env (sys-getenv "SHELL"))
+    (if (given? env) env
+      (let ((login (sys-user-shell (cu-ptr-call %tar-c-getuid))))
+        (if (given? login) login "/bin/sh")))))
+
+; what TAR_ variables say of member M, as data_extract_to_command sets them; an
+; owner the archive does not name is C's (null)
+(def %tar-variables
+  (fn (_ m)
+    (def named (fn (_ s) (if (null? s) "(null)" s)))
+    (list (pair "TAR_FILETYPE" "f")
+          (pair "TAR_MODE" (dp-udigits (tm-mode m) 8 #f))
+          (pair "TAR_FILENAME" (tm-name m))
+          (pair "TAR_REALNAME" (tm-name m))
+          (pair "TAR_UNAME" (named (vec-ref m 7)))
+          (pair "TAR_GNAME" (named (vec-ref m 8)))
+          (pair "TAR_SIZE" (cu-int->str (tm-size m)))
+          (pair "TAR_UID" (cu-int->str (vec-ref m 2)))
+          (pair "TAR_GID" (cu-int->str (vec-ref m 3))))))
+
+; the child of a fork run as PROG with ARGS, its standard input the pipe end
+; IN and its output OUT; the platform's fd 3, the run's own input, is closed
+(def %tar-child!
+  (fn (_ in out prog args)
+    (do (sys-dup2 in 0)
+        (if (= out 1) () (sys-dup2 out 1))
+        (sys-close 3)
+        (let ((r (sys-exec-or-err prog args)))
+          (do (%tar-say (%str-concat (list "can't execute '" prog "': " (file-err-text r))))
+              (sys-exit 1))))))
+
+; --to-command's action: each file's data to COMMAND, run by the shell; one
+; that fails ends the run.  What it does not read is passed over.
+(def %tar-to-command
+  (fn (_ command)
+    (def shell (%tar-shell))
+    (def run
+      (fn (_ m rd)
+        (def p (sys-pipe))
+        (def pid (sys-fork))
+        (when (= pid 0)
+          (do (sys-close (rest p))
+              (map (fn (_ v) (sys-setenv (first v) (rest v))) (%tar-variables m))
+              (sys-signal 13 (Sys sig-dfl))
+              (%tar-child! (first p) 1 shell (list "-c" command))))
+        (sys-close (first p))
+        (def got (tar-copy-out! rd (rest p) (tm-size m)))
+        (sys-close (rest p))
+        (when (< got (tm-size m)) (%tar-die "short read"))
+        (let ((st (sys-wait-status pid)))
+          (match
+            ((> (rest st) 0)
+              (%tar-die (%str-concat (list "'" command "' terminated by signal " (cu-int->str (rest st))))))
+            ((> (first st) 0)
+              (%tar-die (%str-concat (list "'" command "' returned status " (cu-int->str (first st))))))
+            (#t ())))))
+    (do (sys-signal 13 cu-sig-ign)
+        (fn (_ m rd)
+          (if (= (& (tm-mode m) 61440) 32768) (run m rd) (%tar-pass! rd (tm-size m)))))))
+
 ; --- writing an archive ---------------------------------------------------------------
 
-; the archive's gzip writer, under z; nil when it is written as it is
+; the archive's packer, (WRITE . CLOSE); nil when it is written as it is
 (def %tc-sink ())
 
 ; the run R written to the archive on FD
 (def %tc-emit!
   (fn (_ fd r)
     (if (null? %tc-sink) (file-write-run fd r)
-      (gz-sink-write! %tc-sink (first r) (rest r)))))
+      ((first %tc-sink) r))))
 
 ; S into the header H at OFF, at most MAX bytes, as strncpy puts it: no NUL
 ; where it fills the field
@@ -956,7 +1069,7 @@
 (def %tar-count
   (fn (_ o flags) (length (filter (fn (_ f) (cu-member-s? f flags)) (Assoc get (lit on) o)))))
 
-; tar c|x|t [-hmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]...
+; tar c|x|t [-zJjahmvokO] [-f TARFILE] [-C DIR] [-T FILE] [-X FILE] [LONGOPT]... [FILE]...
 (def cu-tar
   (fn (_ argv stdin-thunk)
     (guard (e (if (eq? (cu-err-label e) (lit tar))
@@ -1002,13 +1115,21 @@
 
 (def %tar-extract-run
   (fn (_ o on file verbose accept reject strip stdin-thunk)
+    (def command (Opts value o "--to-command"))
     (def root (= (cu-ptr-call %tar-c-getuid) 0))
     (def t
       (vec-build 13
         (fn (_ i)
           (match
-            ((= i 0) (match ((on "-O" "--to-stdout") (lit stdout)) ((on "-x" "--extract") (lit extract)) (#t (lit list))))
-            ((= i 1) verbose) ((= i 2) accept) ((= i 3) reject) ((= i 4) strip)
+            ((= i 0)
+              (match
+                ((not (null? command)) (%tar-to-command command))
+                ((on "-O" "--to-stdout") (lit stdout))
+                ((on "-x" "--extract") (lit extract))
+                (#t (lit list))))
+            ((= i 1) verbose) ((= i 2) accept) ((= i 3) reject)
+            ; a command is told the whole name, as busybox tells it
+            ((= i 4) (if (null? command) strip 0))
             ((= i 5) (on "-k" "--keep-old")) ((= i 6) (Opts on? o "--overwrite"))
             ((= i 7) (on "-o" "--no-same-owner")) ((= i 8) (Opts on? o "--numeric-owner"))
             ((= i 9) (if root (not (Opts on? o "--no-same-permissions")) #f))
@@ -1016,24 +1137,59 @@
             ((= i 11) #t)
             (#t #f)))))
     (def raw (cu-pieces file stdin-thunk))
-    ; z, or data that begins with gzip's magic, is read through gunzip
-    (def src (if (Err err? raw) raw
-               (if (on "-z" "--gzip") (gz-tar-pieces raw)
-                 (let ((s (gz-sniff raw))) (if (first s) (gz-tar-pieces (rest s)) (rest s))))))
-    (if (Err err? src) (%tar-die (%str-concat (list "can't open '" file "': " (file-err-text src))))
-      (%tar-in-dir (let ((d (Opts value o "-C"))) (if (null? d) (Opts value o "--directory") d))
-        (fn (_)
-          (let ((r (%tar-read-all t (tar-reader src))))
-            (do (src (lit close))
-                (%tar-make-links!)
-                (map (fn (_ a)
-                       (if (if (%tar-list-match? reject a) #t (pair? (filter (fn (_ p) (cu-glob? p a)) (first r)))) ()
-                         (%tar-die (string-append a ": not found in archive"))))
-                     accept)
-                (if (rest r) 0 1))))))))
+    (def form (%tar-form o))
+    (def rd (if (Err err? raw) () (tar-reader raw)))
+    (if (Err err? raw) (%tar-die (%str-concat (list "can't open '" file "': " (file-err-text raw))))
+      (match
+        ((not (null? form)) (%tar-unpack! rd form raw))
+        ((gz-ends? file ".lzma") (%tar-unpack! rd (lit lzma) raw))
+        (#t (vec-set! rd 4 (%tar-kind file raw)))))
+    (%tar-in-dir (let ((d (Opts value o "-C"))) (if (null? d) (Opts value o "--directory") d))
+      (fn (_)
+        (let ((r (%tar-read-all t rd)))
+          (do (%tar-make-links!)
+              (map (fn (_ a)
+                     (if (if (%tar-list-match? reject a) #t (pair? (filter (fn (_ p) (cu-glob? p a)) (first r)))) ()
+                       (%tar-die (string-append a ": not found in archive"))))
+                   accept)
+              (let ((ok (%tar-unpacked-ok? rd)))
+                (do (raw (lit close))
+                    (if (if ok (rest r) #f) 0 1)))))))))
+
+; the archive's end: where RD's is unpacked by a child, what is left read, so
+; the child ends of itself, and whether it did with no error
+(def %tar-unpacked-ok?
+  (fn (self rd)
+    (if (not (eq? (vec-ref rd 4) (lit packed))) #t
+      (let ((p ((vec-ref rd 0))))
+        (if (if (Err err? p) #f (> (rest p) 0)) (do (cu-sweep-tick! cu-sweep-lines) (self rd))
+          (= ((vec-ref rd 0) (lit close)) 0))))))
+
+; what SRC, the archive FILE's pieces, is to its reader: jump for a file, read for
+; standard input that is one, which is on fd 3 (cu-stdin-moved), and #f for
+; what cannot be read again from its start, as it must be to be found packed
+(def %tar-kind
+  (fn (_ file src)
+    (def stdin? (string=? file "-"))
+    (def st (file-fstat-full (if stdin? 3 (src (lit fd)))))
+    (def type (if (null? st) () (cu-stat-get st (lit file-type))))
+    (if (tar-member? type (list (lit file) (lit block))) (if stdin? (lit read) (lit jump)) #f)))
+
+; the form O's letters say the archive is packed in, the last of busybox's
+; order where there are more; nil with none
+(def %tar-form
+  (fn (_ o)
+    (def on (fn (_ a b) (if (Opts on? o a) #t (Opts on? o b))))
+    (match
+      ((on "-J" "--xz") (lit xz))
+      ((Opts on? o "--lzma") (lit lzma))
+      ((on "-j" "--bzip2") (lit bz2))
+      ((on "-z" "--gzip") (lit gz))
+      (#t ()))))
 
 (def %tar-create
   (fn (_ o file verbose accept reject)
+    (if (null? accept) (%tar-die "empty archive") ())
     (def fd (if (string=? file "-") 1
               (let ((f (File open file (list (lit wronly) (lit creat) (lit trunc)) 438)))
                 (if (< f 0) (%tar-die (%str-concat (list "can't open '" file "': " (file-err-text (file-open-err f file)))))
@@ -1048,27 +1204,66 @@
             ((= i 0) fd) ((= i 1) (> verbose 0)) ((= i 2) reject) ((= i 3) ()) ((= i 4) self)
             ((= i 5) (if (Opts on? o "-h") #t (Opts on? o "--dereference")))
             (#t (not (Opts on? o "--no-recursion")))))))
-    (if (null? accept) (%tar-die "empty archive")
-      (%tar-in-dir (let ((d (Opts value o "-C"))) (if (null? d) (Opts value o "--directory") d))
-        (fn (_)
-          (let ((oks (do (set! %tc-sink (if (%tar-gzip? o file) (gz-sink fd) ()))
-                         (map (fn (_ n) (%tc-walk c n)) accept))))
-            (do (%tc-emit! fd (pair (tc-block) 512))
-                (%tc-emit! fd (pair (tc-block) 512))
-                (if (null? %tc-sink) () (do (gz-sink-close! %tc-sink) (set! %tc-sink ())))
-                (if (= fd 1) () (file-close fd))
-                (if (tar-member? #f oks)
-                  (do (%tar-say "error exit delayed from previous errors") 1)
-                  0))))))))
+    (%tar-in-dir (let ((d (Opts value o "-C"))) (if (null? d) (Opts value o "--directory") d))
+      (fn (_)
+        (let ((oks (do (set! %tc-sink (%tar-packer (%tar-pack-form o file) fd))
+                       (map (fn (_ n) (%tc-walk c n)) accept))))
+          (do (%tc-emit! fd (pair (tc-block) 512))
+              (%tc-emit! fd (pair (tc-block) 512))
+              (let ((packed (%tar-pack-end!)))
+                (do (if (= fd 1) () (file-close fd))
+                    (if (tar-member? #f oks) (%tar-say "error exit delayed from previous errors") ())
+                    (if (if packed (not (tar-member? #f oks)) #f) 0 1)))))))))
 
-; c writes through gzip under z, or a with an archive named *gz
-(def %tar-gzip?
+; the form c packs the archive FILE in: the one O's letters say, or with -a
+; the one its name ends with, the last of busybox's order where there are both
+(def %tar-pack-form
   (fn (_ o file)
+    (def auto (if (if (Opts on? o "-a") #t (Opts on? o "--auto-compress")) (not (string=? file "-")) #f))
+    (def said (%tar-form o))
+    (def is? (fn (_ form end) (if (eq? said form) #t (if auto (gz-ends? file end) #f))))
     (match
-      ((Opts on? o "-z") #t)
-      ((Opts on? o "--gzip") #t)
-      ((Opts on? o "-a") (gz-ends? file "gz"))
-      (#t #f))))
+      ((is? (lit xz) "xz") (lit xz))
+      ((is? (lit lzma) "lzma") (lit lzma))
+      ((is? (lit bz2) "bz2") (lit bz2))
+      ((is? (lit gz) "gz") (lit gz))
+      (#t ()))))
+
+; the packer to FD of FORM, (WRITE . CLOSE), nil for no form
+(def %tar-packer
+  (fn (_ form fd)
+    (match
+      ((null? form) ())
+      ((eq? form (lit xz)) (%tar-program "xz" fd))
+      ((eq? form (lit lzma)) (%tar-program "lzma" fd))
+      (#t (gz-packer form fd)))))
+
+; the packer PROG on PATH run on a pipe, as busybox runs it; its CLOSE waits
+; for it and answers #f where it failed
+(def %tar-program
+  (fn (_ prog fd)
+    (def path (let ((p (sys-getenv "PATH"))) (if (null? p) "" p)))
+    (def there? (fn (_ d) (file-exists? (string-append (if (= (byte-len d) 0) "." d) "/" prog))))
+    (when (null? (filter there? (cu-split-byte path #\:)))
+      (%tar-die (%str-concat (list "can't execute '" prog "': No such file or directory"))))
+    (sys-signal 13 cu-sig-ign)
+    (def p (sys-pipe))
+    (def pid (sys-fork))
+    (when (= pid 0)
+      (do (sys-close (rest p))
+          (%tar-child! (first p) fd prog (list "-f"))))
+    (sys-close (first p))
+    (pair
+      (fn (_ r)
+        (when (< (file-write-run (rest p) r) 0)
+          (%tar-die (string-append "short write: " (tar-why (lit write) prog)))))
+      (fn (_) (do (sys-close (rest p)) (= (sys-wait pid) 0))))))
+
+; the archive's packer closed, if it has one: #f where a program it is failed
+(def %tar-pack-end!
+  (fn (_)
+    (if (null? %tc-sink) #t
+      (let ((r ((rest %tc-sink)))) (do (set! %tc-sink ()) (not (eq? r #f)))))))
 
 (provide coreutils/tar cu-tar cu-unsafe-prefix tar-all-pieces tar-copy-out! tar-field
   tar-fill! tar-find-str tar-last-slash tar-makedev tar-member? tar-min

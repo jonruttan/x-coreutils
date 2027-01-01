@@ -254,6 +254,21 @@ stderr:
 status 0
 ```
 
+### no word: /dev is walked, and the descriptor the walk itself had open in /dev/fd is not complained of
+
+```cu
+(do (sys-dup2 1 9) (sys-dup2 2 8)
+    (def oo (file-open-write (bi-f "out")))
+    (def ee (file-open-write (bi-f "err")))
+    (sys-dup2 oo 1) (sys-dup2 ee 2)
+    (def st (cu-run (list "blkid") ""))
+    (sys-dup2 9 1) (sys-dup2 8 2) (file-close oo) (file-close ee)
+    (display (%str-concat (list "status " (cu-int->str st) ", "
+      (if (null? (rest (Str8 split "Bad file descriptor" (file-read-all (bi-f "err"))))) "none" "complained")))))
+```
+---
+    status 0, none
+
 ## the clean-up
 
 ### nothing is left behind

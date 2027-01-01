@@ -284,6 +284,16 @@
 (def sys-user-group (fn (_ name) (%cu-name-field "getpwnam" name 20)))
 (def sys-group-id (fn (_ name) (%cu-name-field "getgrnam" name 16)))
 
+; The login shell of the user UID, or nil where the system knows none:
+; getpwuid's pw_shell, past four pointers and two ids, and on Darwin past two
+; more fields, eight bytes each
+(def sys-user-shell
+  (fn (_ uid)
+    (let ((r (cu-ptr-call (cu-libc-sym "getpwuid") uid)))
+      (if (= r 0) ()
+        (cu-ptr->str (cu-int->ptr (cu-ptr-word (cu-int->ptr r)
+                                    (+ (* 4 %word-size) (if os-darwin? 24 8)))))))))
+
 ; The groups the system lists for the user NAME, whose login group is BASE:
 ; getgrouplist, through the FFI, filling a buffer of four-byte ids and counting
 ; them into a second -- which may count more than the buffer holds, so what is
@@ -1524,6 +1534,6 @@
   sys-group-id sys-group-name sys-isatty sys-kill sys-mount sys-nice sys-pipe
   sys-poll sys-setenv sys-signal sys-signals sys-sleep sys-sync sys-time-ms
   sys-umask sys-uname sys-unsetenv sys-unshare sys-user-group sys-user-groups
-  sys-user-id sys-user-name sys-usleep sys-wait sys-wait-status vec-build
+  sys-user-id sys-user-name sys-user-shell sys-usleep sys-wait sys-wait-status vec-build
   vec-make vec-ref vec-set! vm-dash-number wget-digits wget-div wget-err-text
   wget-index wget-memv)

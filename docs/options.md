@@ -54,7 +54,7 @@ the work.  Applet parity is the other axis: see the README.
 | `dnsd` | -d -v -s -c -t -p -i | -d -v -s -c -t -p -i |  | 100% |
 | `dnsdomainname` |  | -s -i -d -f -v --domain --fqdn -F --file |  | - |
 | `dos2unix` | -u -d | -u -d |  | 100% |
-| `dpkg` | -i -l -C -P -r -u -F --install --list --configure --purge --remove --unpack --force --force-depends --force-confnew --force-confold | -i --install -l --list -C --configure -u --unpack -F --force --force-depends --force-confnew --force-confold | -P -r --purge --remove | 76% |
+| `dpkg` | -i -l -C -P -r -u -F --install --list --configure --purge --remove --unpack --force --force-depends --force-confnew --force-confold | -i --install -l --list -C --configure -u --unpack -r --remove -P --purge -F --force --force-depends --force-confnew --force-confold |  | 100% |
 | `dpkg-deb` | -c -e -f -X -x | -c -e -f -X -x |  | 100% |
 | `du` | -a -H -L -d -c -l -s -x -h -m -k | -a -L -H -c -l -s -x -h -m -k -P -d |  | 100% |
 | `dumpleases` | -a -r -f -d --absolute --remaining --file --decimal | -a --absolute -r --remaining -d --decimal -f --file |  | 100% |
@@ -212,7 +212,7 @@ the work.  Applet parity is the other axis: see the README.
 | `syslogd` | -n -R -L -C -K -O -s -b -l -S -t -D -f -m | -n -L -C -K -S -t -D -R -O -s -b -l -f -m |  | 100% |
 | `tac` |  |  |  | - |
 | `tail` | -c -f -n -q -s -v | -q -v -f -c -n -s |  | 100% |
-| `tar` | -c -x -t -z -J -j -a -h -m -v -o -k -O -f -C -T -X --lzma --exclude --overwrite --strip-components --no-recursion --numeric-owner --no-same-permissions --to-command | -v -O -m -o -k -z --gzip -a -h -c -x -t -p --overwrite --no-recursion --numeric-owner --no-same-permissions --list --extract --create --to-stdout --no-same-owner --same-permissions --verbose --keep-old --dereference --touch -f -C -T -X --exclude --strip-components --file --directory --files-from --exclude-from | -J -j --lzma --to-command | 84% |
+| `tar` | -c -x -t -z -J -j -a -h -m -v -o -k -O -f -C -T -X --lzma --exclude --overwrite --strip-components --no-recursion --numeric-owner --no-same-permissions --to-command | -v -O -m -o -k -z --gzip -J --xz -j --bzip2 --lzma -a --auto-compress -h -c -x -t -p --overwrite --no-recursion --numeric-owner --no-same-permissions --list --extract --create --to-stdout --no-same-owner --same-permissions --verbose --keep-old --dereference --touch -f -C -T -X --exclude --strip-components --to-command --file --directory --files-from --exclude-from |  | 100% |
 | `taskset` | -p -a -c | -p -a -c |  | 100% |
 | `tcpsvd` | -h -E -v -c -C -b -u -l | -E -h -p -v -c -C -i -x -u -l -b -t |  | 100% |
 | `tee` | -a -i | -a -i |  | 100% |

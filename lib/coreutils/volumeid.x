@@ -708,13 +708,16 @@
       (#t #f))))
 
 ; recursive_action: PATH's devices put before ACC, last first, a directory
-; walked in readdir's order; what cannot be read is said under APPLET's name
+; walked in readdir's order; what cannot be read is said under APPLET's name.
+; busybox has a directory open while it looks at the entries, and here it is
+; closed by then: macOS's /dev/fd lists that descriptor, and the lstat of it
+; is EBADF (9, sys/errno.h), which no other path gives and nothing is said of
 (def %vd-walk
   (fn (self applet path name acc)
     (def type (cu-lstat-type path))
     (cu-sweep-tick! cu-sweep-lines)
     (match
-      ((number? type) (do (%vd-warn applet path type) acc))
+      ((number? type) (do (when (not (= type 9)) (%vd-warn applet path type)) acc))
       ((not (eq? type (lit dir))) (if (%vd-device? path type name) (pair path acc) acc))
       (#t
         (let ((fd (File open path (list (lit rdonly) (lit directory)))))
