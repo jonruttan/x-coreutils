@@ -208,5 +208,5 @@ sh tests/card-vi.sh ':set ts=4 et\rA\tz\033ZZ' a -> a   z
 |-------------------------------------|-----------------------------------|
 | `x -l coreutils -- vi -H`           | the features                      |
 | `README.md`, Known limits           | every key and command vi has      |
-| `tests/specs/62-vi.spec.md` to `74` | each key, held to busybox's vi    |
+| `x-lib-editor-vi`, `tests/specs`    | each key, held to busybox's vi    |
 | `tests/card-vi.sh`                  | types a row's keys at vi          |

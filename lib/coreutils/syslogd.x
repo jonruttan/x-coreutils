@@ -36,7 +36,7 @@
   substring sys-close sys-dup2 sys-exit sys-fork sys-getpid sys-kill sys-poll
   sys-signal)
 (import coreutils/signal ts-signal-number)
-(import coreutils/vi vi-bundle-version)
+(import coreutils/vi cu-bundle-version)
 
 (def %sl-max-read 256)                ; CONFIG_FEATURE_SYSLOGD_READ_BUFFER_SIZE
 (def sl-key 0x414E4547)               ; "GENA", the key logread reads too
@@ -459,7 +459,7 @@
     (when (%sl-on? "-K")
       (do (set! %sl-kmsg (guard (_ -1) (File open "/dev/kmsg" (list (lit wronly)))))
           (when (< %sl-kmsg 0) (%sl-die (%str-concat (list "can't open '/dev/kmsg': " (%sl-errno)))))))
-    (%sl-internal (string-append "syslogd started: x-coreutils v" (vi-bundle-version)))
+    (%sl-internal (string-append "syslogd started: x-coreutils v" (cu-bundle-version)))
     (guard (_ ())
       (let ((fd (File open %sl-pidfile (list (lit wronly) (lit creat) (lit trunc)) 438)))
         (do (file-write fd (string-append (cu-int->str (sys-getpid)) "\n")) (file-close fd))))

@@ -25,7 +25,7 @@
   libc-strerror map string-append substring sys-getpid sys-kill sys-signal sys-usleep)
 (import coreutils/signal ts-signal-number)
 (import coreutils/syslogd sl-background! sl-number)
-(import coreutils/vi vi-bundle-version)
+(import coreutils/vi cu-bundle-version)
 
 (def %kl-size 1024)                    ; COMMON_BUFSIZE: the read buffer
 (def %kl-pidfile "/var/run/klogd.pid")
@@ -90,7 +90,7 @@
     (def sigs (map ts-signal-number
                 (list "INT" "TERM" "PIPE" "QUIT" "ABRT" "ALRM" "VTALRM" "XCPU" "XFSZ" "USR1" "USR2")))
     (map (fn (_ n) (Sys catch-signal n)) sigs)
-    (lg-send 5 (string-append "klogd started: x-coreutils v" (vi-bundle-version)))
+    (lg-send 5 (string-append "klogd started: x-coreutils v" (cu-bundle-version)))
     (guard (_ ())
       (let ((fd (File open %kl-pidfile (list (lit wronly) (lit creat) (lit trunc)) 438)))
         (do (file-write fd (string-append (cu-int->str (sys-getpid)) "\n")) (file-close fd))))

@@ -274,10 +274,8 @@
 (import coreutils/unshare cu-unshare)
 (import coreutils/unzip cu-unzip)
 (import coreutils/vconfig cu-vconfig)
-(import coreutils/vi cu-vi vi% vi& vi+ vi- vi-bsub vi-bundle-version vi-dim vi-in?
-  vi-init-g! vi-init-text-buffer! vi-key-down vi-key-end vi-key-home
-  vi-key-page-down vi-key-page-up vi-key-up vi-max vi-min vi-num-from
-  vi-ptr-set! vi-sequences vi-str->ptr vi-typed vi-version-at vi/ vi<)
+(import coreutils/vi cu-bundle-version cu-vi vi-dim vi-key-down vi-key-end
+  vi-key-home vi-key-page-down vi-key-page-up vi-key-up vi-sequences)
 (import coreutils/vmstat cu-vmstat vm-five vm-fixed vm-four vm-get vm-rate vm-right
   vm-ticks vm-zip)
 (import coreutils/walk cu-walk-names cu-walk-pair cu-walk-status)

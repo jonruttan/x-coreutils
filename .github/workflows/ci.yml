@@ -56,6 +56,9 @@ jobs:
         with:
           path: x-coreutils
 
+      - name: Check out the bundles this bundle requires
+        run: sh x-coreutils/tests/bundles.sh .
+
       - name: Check out x-lang
         uses: actions/checkout@v4
         with:
@@ -129,6 +132,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: x-coreutils
+
+      - name: Check out the bundles this bundle requires
+        run: sh x-coreutils/tests/bundles.sh .
+
       # klogctl's read and /proc/kmsg share one position in the kernel's ring,
       # so a host syslog reading it takes the lines klogd's cases write
       - name: Free the kernel's ring for klogd
@@ -139,7 +148,7 @@ jobs:
       - name: Run the Linux specs as root
         env:
           ENGINE: docker
-        run: sh tests/linux/run.sh
+        run: sh x-coreutils/tests/linux/run.sh
 
   # The platform's linter, over this bundle's sources.  It reads every file as
   # text, including the branches no spec reaches, so the OS is not under test.
@@ -156,6 +165,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: x-coreutils
+
+      - name: Check out the bundles this bundle requires
+        run: sh x-coreutils/tests/bundles.sh .
 
       - name: Check out x-lang
         uses: actions/checkout@v4

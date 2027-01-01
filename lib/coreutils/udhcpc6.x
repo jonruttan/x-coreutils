@@ -46,7 +46,7 @@
   ud-process-reset! ud-put! ud-remove-pidfile ud-req ud-set! ud-sin6 ud-spawn
   ud-status ud-str2optset ud-string ud-strtou ud-taken ud-text ud-verbose
   ud-write-pidfile ud-zeros)
-(import coreutils/vi vi-bundle-version)
+(import coreutils/vi cu-bundle-version)
 
 ; --- the run's settings and state -------------------------------------------------------
 
@@ -551,7 +551,7 @@
       (do (when %u6-syslog (do (cu-ptr-call (cu-libc-sym "openlog") "udhcpc6" 1 24)
                                (ud-logging! "udhcpc6" (ud-verbose) #t #t)))
           (ud-write-pidfile %u6-pidfile)
-          (ud-info (string-append "started, v" (vi-bundle-version)))
+          (ud-info (string-append "started, v" (cu-bundle-version)))
           (cu-ptr-call (cu-libc-sym "srand") (& (pn-now) 0xFFFFFFFF))
           (set! %u6-state %u6-init)
           (set! %u6-sock -1)

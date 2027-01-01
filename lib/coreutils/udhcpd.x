@@ -47,7 +47,7 @@
   ud-same? ud-send-kernel ud-send-raw ud-siaddr ud-sname ud-spawn ud-status
   ud-str-bytes ud-str2nip ud-str2optset ud-strtou ud-taken ud-write-pidfile
   ud-xid ud-yiaddr ud-zeros)
-(import coreutils/vi vi-bundle-version)
+(import coreutils/vi cu-bundle-version)
 
 ; --- the configuration ------------------------------------------------------------------
 
@@ -494,7 +494,7 @@
     (%dd-read-config (let ((ops (Opts operands o))) (if (null? ops) "/etc/udhcpd.conf" (first ops))))
     (when (> %dd-auto-time 2147483) (set! %dd-auto-time 2147483))
     (ud-write-pidfile %dd-pidfile)
-    (ud-info (string-append "started, v" (vi-bundle-version)))
+    (ud-info (string-append "started, v" (cu-bundle-version)))
     (set! %dd-max-lease-sec
       (let ((l (ud-find-option %dd-options 51)))
         (if (null? l) 864000 (%dd-bytes-be (rest (rest l))))))
