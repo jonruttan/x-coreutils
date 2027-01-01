@@ -35,7 +35,7 @@ shown as T.
     (file-write-all (sc-f "st") (string-append (cu-int->str (sys-wait pid)) "\n"))))
   (def sc-bb (fn (_ sh)
     (do (sys-setenv "SC_SH" sh)
-        (sc-sh "cd /tmp/x-cu-script/w; eval \"set -- $SC_ARGS\"; SHELL=$SC_SH /usr/local/bin/busybox-extra \"$@\" < ../in > ../out 2> ../err; echo $? > ../st"))))
+        (sc-sh "cd /tmp/x-cu-script/w; eval \"set -- $SC_ARGS\"; SHELL=$SC_SH timeout 20 /usr/local/bin/busybox-extra \"$@\" < ../in > ../out 2> ../err; echo $? > ../st"))))
   (def sc-side (fn (_ run sh in pre args post)
     (cu-heap-collect)
     (sys-setenv "SC_IN" in) (sys-setenv "SC_PRE" pre) (sys-setenv "SC_ARGS" args) (sys-setenv "SC_POST" post)
@@ -300,13 +300,22 @@ shown as T.
 
 ### a delay or a DIVISOR below 0: no wait
 
+busybox converts the wait to usleep's unsigned argument, which C leaves
+undefined below 0: nothing on arm64, 4286 seconds on x86-64.  So this is
+ours alone.
+
 ```cu
-(sc "/bin/sh" "" "printf 'abcdef' > s; printf -- '-9 2\\n9 1\\n' > t; printf '9 2\\n' > u"
+(display (sc-side sc-run "/bin/sh" "" "printf 'abcdef' > s; printf -- '-9 2\\n9 1\\n' > t; printf '9 2\\n' > u"
   "scriptreplay u s -1"
-  ":")
+  ":"))
 ```
 ---
-    same
+```output
+ab<no newline>
+stderr:
+status 0
+after:
+```
 
 ### a DIVISOR with something after its number
 

@@ -21,8 +21,10 @@
 ; scriptreplay reads a timing file as fscanf's "%lf %lu\n" does, decimal
 ; numbers only, and stops at the first thing that is not one.  It waits each
 ; delay, divided by DIVISOR, and copies that many bytes of the typescript.
-; The wait is usleep's, a useconds_t: nothing for a delay below 0, and
-; 4294.967295 seconds at most, which is what a DIVISOR of 0 makes of any.
+; The wait is usleep's, a useconds_t, as busybox on arm64 converts to it:
+; nothing for a delay below 0, and 4294.967295 seconds at most, which is what a
+; DIVISOR of 0 makes of any.  C leaves both undefined, and on x86-64 busybox
+; waits 4286 seconds for -9 and not at all for a DIVISOR of 0.
 
 (module coreutils/script)
 
