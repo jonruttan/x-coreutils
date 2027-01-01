@@ -192,6 +192,7 @@
 (import coreutils/dpkgdeb cu-dpkg-deb)
 (import coreutils/dpkg cu-dpkg)
 (import coreutils/runparts cu-run-parts)
+(import coreutils/script cu-script cu-scriptreplay)
 (import coreutils/sendmail cu-sendmail sm-atoi sm-helper-check sm-helper-pid!
   sm-space?)
 (import coreutils/session cu-flock cu-fsync cu-nologin cu-pipe-progress cu-setsid

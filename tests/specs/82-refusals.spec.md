@@ -6807,6 +6807,110 @@ Other options are silently ignored
 status 1
 ```
 
+### script -~
+
+```cu
+(run (list "script" "-~") "")
+```
+---
+```output
+stderr:
+script: unrecognized option: ~
+Usage: script [-afq] [-t[FILE]] [-c PROG] [OUTFILE]
+
+Default OUTFILE is 'typescript'
+
+	-a	Append output
+	-c PROG	Run PROG, not shell
+	-q	Quiet
+	-t[FILE] Send timing to stderr or FILE
+status 1
+```
+
+### script --nope
+
+```cu
+(run (list "script" "--nope") "")
+```
+---
+```output
+stderr:
+script: unrecognized option: nope
+Usage: script [-afq] [-t[FILE]] [-c PROG] [OUTFILE]
+
+Default OUTFILE is 'typescript'
+
+	-a	Append output
+	-c PROG	Run PROG, not shell
+	-q	Quiet
+	-t[FILE] Send timing to stderr or FILE
+status 1
+```
+
+### script -c
+
+```cu
+(run (list "script" "-c") "")
+```
+---
+```output
+stderr:
+script: option requires an argument: c
+Usage: script [-afq] [-t[FILE]] [-c PROG] [OUTFILE]
+
+Default OUTFILE is 'typescript'
+
+	-a	Append output
+	-c PROG	Run PROG, not shell
+	-q	Quiet
+	-t[FILE] Send timing to stderr or FILE
+status 1
+```
+
+### script --command
+
+```cu
+(run (list "script" "--command") "")
+```
+---
+```output
+stderr:
+script: option requires an argument: command
+Usage: script [-afq] [-t[FILE]] [-c PROG] [OUTFILE]
+
+Default OUTFILE is 'typescript'
+
+	-a	Append output
+	-c PROG	Run PROG, not shell
+	-q	Quiet
+	-t[FILE] Send timing to stderr or FILE
+status 1
+```
+
+### scriptreplay -~: a name, as no option is read
+
+```cu
+(run (list "scriptreplay" "-~") "")
+```
+---
+```output
+stderr:
+scriptreplay: can't open '-~': No such file or directory
+status 1
+```
+
+### scriptreplay --nope: a name, as no option is read
+
+```cu
+(run (list "scriptreplay" "--nope") "")
+```
+---
+```output
+stderr:
+scriptreplay: can't open '--nope': No such file or directory
+status 1
+```
+
 ### sendmail -~
 
 ```cu

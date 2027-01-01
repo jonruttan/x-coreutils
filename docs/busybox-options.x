@@ -282,6 +282,8 @@
     (list "telnetd" (%letters "flKipbFSwv"))
     (list "makemime" (%letters "ceoCNa"))
     (list "reformime" (%letters "xXdeisrcmhoO"))
+    (list "script" (%letters "acfqt"))
+    (list "scriptreplay" ())
     (list "sendmail" (%letters "tfoiwHSav"))
     (list "popmaildir" (%letters "bdmVcasTktRZLHMF"))
     (list "ntpd" (%letters "nqNxkwpSlId46aAbgL"))
