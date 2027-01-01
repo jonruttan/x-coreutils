@@ -95,6 +95,7 @@
     (list "expr" ())
     (list "factor" ())
     (list "false" ())
+    (list "findfs" ())
     (list "flock" (%letters "sxun"))
     (list "fold" (%letters "bsw"))
     (list "free" (%letters "bkmgh"))

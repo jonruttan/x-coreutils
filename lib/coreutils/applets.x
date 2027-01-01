@@ -44,6 +44,7 @@
 (import coreutils/fakeidentd cu-fakeidentd)
 (import coreutils/fallocate cu-fallocate)
 (import coreutils/find cu-find)
+(import coreutils/findfs cu-findfs)
 (import coreutils/fs cu-cat cu-cp cu-ln cu-mkdir cu-mv cu-rm cu-rmdir)
 (import coreutils/fs2 cu-cmp cu-install cu-mktemp cu-pwd cu-touch)
 (import coreutils/fs3 cu-dd cu-du cu-nohup cu-shred cu-stat cu-timeout cu-truncate
@@ -264,6 +265,7 @@
     (method cmp (self argv stdin-thunk) (cu-cmp argv stdin-thunk))
     (method diff (self argv stdin-thunk) (cu-diff argv stdin-thunk))
     (method find (self argv stdin-thunk) (cu-find argv stdin-thunk))
+    (method findfs (self argv stdin-thunk) (cu-findfs argv stdin-thunk))
     (method env (self argv stdin-thunk) (cu-env argv stdin-thunk))
     (method printenv (self argv stdin-thunk) (cu-printenv argv stdin-thunk))
     (method sleep (self argv stdin-thunk) (cu-sleep argv stdin-thunk))

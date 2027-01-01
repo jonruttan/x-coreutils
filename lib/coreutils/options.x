@@ -1979,6 +1979,12 @@
           "Write all buffered blocks in FILEs to disk"
           (list
             (Opts flag "-d" "Avoid syncing metadata")))))
+    (pair "findfs"
+      (list
+        (Opts declare "findfs" "LABEL=label or UUID=uuid"
+          "Find a filesystem device based on a label or UUID"
+          (list))
+        (lit none)))
     (pair "flock"
       (list
         (Opts declare "flock" "[-sxun] FD | { FILE [-c] PROG ARGS }"
