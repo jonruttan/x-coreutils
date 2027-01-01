@@ -69,6 +69,7 @@ the work.  Applet parity is the other axis: see the README.
 | `fallocate` | -l -o | -o -l |  | 100% |
 | `false` |  |  |  | - |
 | `find` | _not a busybox applet_ | -empty -print -print0 -name -iname -path -type -size -newer -maxdepth -mindepth -exec -true -false -not -a -and -o -or ! ( ) | | - |
+| `findfs` |  |  |  | - |
 | `flock` | -s -x -u -n | -s -x -u -n --shared --exclusive --unlock --nonblock |  | 100% |
 | `fold` | -b -s -w | -b -s -w |  | 100% |
 | `free` | -b -k -m -g -h | -b -k -m -g -h |  | 100% |
@@ -185,6 +186,8 @@ the work.  Applet parity is the other axis: see the README.
 | `rpm` | -i -q -p -l -d -c | -i -q -p -l -d -c |  | 100% |
 | `rpm2cpio` |  |  |  | - |
 | `run-parts` | -a -u --reverse --test --exit-on-error --list | --reverse --test --exit-on-error --list -a -u --arg --umask |  | 100% |
+| `script` | -a -c -f -q -t | -a --append -f --flush -q --quiet -t --timing -c --command |  | 100% |
+| `scriptreplay` |  |  |  | - |
 | `sendmail` | -t -f -o -i -w -H -S -a -v | -t -i -v -f -o -w -H -S -a |  | 100% |
 | `seq` | -w -s | -w -s |  | 100% |
 | `setarch` | -R | -R |  | 100% |

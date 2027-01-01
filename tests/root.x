@@ -56,6 +56,7 @@
 (import coreutils/fakeidentd cu-fakeidentd)
 (import coreutils/fallocate cu-fallocate)
 (import coreutils/find cu-find cu-glob-class cu-glob?)
+(import coreutils/findfs cu-findfs)
 (import coreutils/fmt-lex cu-esc-at cu-esc-run cu-fmt-conv cu-fmt-dir? cu-fmt-left?
   cu-fmt-parse cu-fmt-raw cu-fmt-width cu-runs-onto cu-write-runs)
 (import coreutils/fs cat-ranges cu-cat cu-cp cu-ln cu-mkdir cu-mv cu-rm cu-rmdir)
@@ -192,6 +193,7 @@
 (import coreutils/dpkgdeb cu-dpkg-deb)
 (import coreutils/dpkg cu-dpkg)
 (import coreutils/runparts cu-run-parts)
+(import coreutils/script cu-script cu-scriptreplay)
 (import coreutils/sendmail cu-sendmail sm-atoi sm-helper-check sm-helper-pid!
   sm-space?)
 (import coreutils/session cu-flock cu-fsync cu-nologin cu-pipe-progress cu-setsid

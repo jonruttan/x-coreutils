@@ -44,6 +44,7 @@
 (import coreutils/fakeidentd cu-fakeidentd)
 (import coreutils/fallocate cu-fallocate)
 (import coreutils/find cu-find)
+(import coreutils/findfs cu-findfs)
 (import coreutils/fs cu-cat cu-cp cu-ln cu-mkdir cu-mv cu-rm cu-rmdir)
 (import coreutils/fs2 cu-cmp cu-install cu-mktemp cu-pwd cu-touch)
 (import coreutils/fs3 cu-dd cu-du cu-nohup cu-shred cu-stat cu-timeout cu-truncate
@@ -106,6 +107,7 @@
 (import coreutils/dpkgdeb cu-dpkg-deb)
 (import coreutils/dpkg cu-dpkg)
 (import coreutils/runparts cu-run-parts)
+(import coreutils/script cu-script cu-scriptreplay)
 (import coreutils/sendmail cu-sendmail)
 (import coreutils/smemcap cu-smemcap)
 (import coreutils/session cu-flock cu-fsync cu-nologin cu-pipe-progress cu-setsid
@@ -263,6 +265,7 @@
     (method cmp (self argv stdin-thunk) (cu-cmp argv stdin-thunk))
     (method diff (self argv stdin-thunk) (cu-diff argv stdin-thunk))
     (method find (self argv stdin-thunk) (cu-find argv stdin-thunk))
+    (method findfs (self argv stdin-thunk) (cu-findfs argv stdin-thunk))
     (method env (self argv stdin-thunk) (cu-env argv stdin-thunk))
     (method printenv (self argv stdin-thunk) (cu-printenv argv stdin-thunk))
     (method sleep (self argv stdin-thunk) (cu-sleep argv stdin-thunk))
@@ -285,6 +288,8 @@
     (method telnetd (self argv stdin-thunk) (cu-telnetd argv stdin-thunk))
     (method makemime (self argv stdin-thunk) (cu-makemime argv stdin-thunk))
     (method reformime (self argv stdin-thunk) (cu-reformime argv stdin-thunk))
+    (method script (self argv stdin-thunk) (cu-script argv stdin-thunk))
+    (method scriptreplay (self argv stdin-thunk) (cu-scriptreplay argv stdin-thunk))
     (method sendmail (self argv stdin-thunk) (cu-sendmail argv stdin-thunk))
     (method popmaildir (self argv stdin-thunk) (cu-popmaildir argv stdin-thunk))
     (method ntpd (self argv stdin-thunk) (cu-ntpd argv stdin-thunk))

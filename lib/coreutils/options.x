@@ -1979,6 +1979,12 @@
           "Write all buffered blocks in FILEs to disk"
           (list
             (Opts flag "-d" "Avoid syncing metadata")))))
+    (pair "findfs"
+      (list
+        (Opts declare "findfs" "LABEL=label or UUID=uuid"
+          "Find a filesystem device based on a label or UUID"
+          (list))
+        (lit none)))
     (pair "flock"
       (list
         (Opts declare "flock" "[-sxun] FD | { FILE [-c] PROG ARGS }"
@@ -2933,6 +2939,29 @@
       (list
         (Opts declare "rpm2cpio" "PACKAGE.rpm"
           "Output a cpio archive of the rpm file"
+          (list))
+        (lit none)))
+    ; -t's FILE is attached and optional, getopt's t::, so the row says so
+    (pair "script"
+      (list
+        (Opts declare "script" "[-afq] [-t[FILE]] [-c PROG] [OUTFILE]"
+          "Default OUTFILE is 'typescript'"
+          (list
+            (Opts text "\t-a\tAppend output")
+            (Opts text "\t-c PROG\tRun PROG, not shell")
+            (Opts text "\t-q\tQuiet")
+            (Opts text "\t-t[FILE] Send timing to stderr or FILE")
+            (Opts hidden (Opts flag "-a" "--append" ""))
+            (Opts hidden (Opts arg "-c" "--command" "" ""))
+            (Opts hidden (Opts flag "-f" "--flush" ""))
+            (Opts hidden (Opts flag "-q" "--quiet" ""))
+            (Opts hidden (Opts flag "-t" "--timing" ""))))
+        (lit optional)
+        (list "-t" "--timing")))
+    (pair "scriptreplay"
+      (list
+        (Opts declare "scriptreplay" "TIMINGFILE [TYPESCRIPT [DIVISOR]]"
+          "Play back typescripts, using timing information"
           (list))
         (lit none)))
     (pair "dpkg-deb"
