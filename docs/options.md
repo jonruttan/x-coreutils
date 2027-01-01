@@ -185,6 +185,8 @@ the work.  Applet parity is the other axis: see the README.
 | `rpm` | -i -q -p -l -d -c | -i -q -p -l -d -c |  | 100% |
 | `rpm2cpio` |  |  |  | - |
 | `run-parts` | -a -u --reverse --test --exit-on-error --list | --reverse --test --exit-on-error --list -a -u --arg --umask |  | 100% |
+| `script` | -a -c -f -q -t | -a --append -f --flush -q --quiet -t --timing -c --command |  | 100% |
+| `scriptreplay` |  |  |  | - |
 | `sendmail` | -t -f -o -i -w -H -S -a -v | -t -i -v -f -o -w -H -S -a |  | 100% |
 | `seq` | -w -s | -w -s |  | 100% |
 | `setarch` | -R | -R |  | 100% |

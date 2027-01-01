@@ -2278,6 +2278,39 @@ stderr:
 status 0
 ```
 
+### script
+
+```cu
+(run (list "script" "--help") "")
+```
+---
+```output
+Usage: script [-afq] [-t[FILE]] [-c PROG] [OUTFILE]|
+|
+Default OUTFILE is 'typescript'|
+|
+	-a	Append output|
+	-c PROG	Run PROG, not shell|
+	-q	Quiet|
+	-t[FILE] Send timing to stderr or FILE|
+stderr:
+status 0
+```
+
+### scriptreplay
+
+```cu
+(run (list "scriptreplay" "--help") "")
+```
+---
+```output
+Usage: scriptreplay TIMINGFILE [TYPESCRIPT [DIVISOR]]|
+|
+Play back typescripts, using timing information|
+stderr:
+status 0
+```
+
 ### sendmail
 
 ```cu

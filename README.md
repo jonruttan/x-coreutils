@@ -186,6 +186,8 @@ line:
     rpm
     rpm2cpio
     run-parts
+    script
+    scriptreplay
     sendmail
     seq
     setarch
@@ -447,6 +449,7 @@ The applets tested there so far:
 - `powertop`
 - `pstree`
 - `route`
+- `script`
 - `setarch`
 - `setpriv`
 - `smemcap`
@@ -570,6 +573,7 @@ The applets tested there so far:
     lib/coreutils/rpm.x          rpm's queries, -i and rpm2cpio: a package's header read, and its payload unpacked through gzip.x
     lib/coreutils/run.x          the entry, coreutils/run: operands mean "be the applet"
     lib/coreutils/runparts.x     run-parts: a directory's scripts, in order
+    lib/coreutils/script.x       script: a terminal session kept in a file, with its timing; scriptreplay: one played back
     lib/coreutils/sendmail.x     sendmail: a message on stdin sent by SMTP, -S or a -H helper, AUTH LOGIN or PLAIN
     lib/coreutils/session.x      fsync, flock, setsid, ttysize, nologin, pipe_progress
     lib/coreutils/setarch.x      setarch, linux32, linux64: PROG run under the personality linux32 or linux64 names, -R without address randomization

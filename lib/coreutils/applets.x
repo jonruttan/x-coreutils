@@ -106,6 +106,7 @@
 (import coreutils/dpkgdeb cu-dpkg-deb)
 (import coreutils/dpkg cu-dpkg)
 (import coreutils/runparts cu-run-parts)
+(import coreutils/script cu-script cu-scriptreplay)
 (import coreutils/sendmail cu-sendmail)
 (import coreutils/smemcap cu-smemcap)
 (import coreutils/session cu-flock cu-fsync cu-nologin cu-pipe-progress cu-setsid
@@ -285,6 +286,8 @@
     (method telnetd (self argv stdin-thunk) (cu-telnetd argv stdin-thunk))
     (method makemime (self argv stdin-thunk) (cu-makemime argv stdin-thunk))
     (method reformime (self argv stdin-thunk) (cu-reformime argv stdin-thunk))
+    (method script (self argv stdin-thunk) (cu-script argv stdin-thunk))
+    (method scriptreplay (self argv stdin-thunk) (cu-scriptreplay argv stdin-thunk))
     (method sendmail (self argv stdin-thunk) (cu-sendmail argv stdin-thunk))
     (method popmaildir (self argv stdin-thunk) (cu-popmaildir argv stdin-thunk))
     (method ntpd (self argv stdin-thunk) (cu-ntpd argv stdin-thunk))
