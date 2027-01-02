@@ -1585,6 +1585,7 @@ Copy files and set attributes|
 	-c	Just copy (default)|
 	-d	Create directories|
 	-D	Create leading target directories|
+	-s	Strip symbol table|
 	-p	Preserve date|
 	-o USER	Set ownership|
 	-g GRP	Set group ownership|
@@ -2527,6 +2528,7 @@ Run PROG on every item given by stdin|
 	-a FILE	Read from FILE instead of stdin|
 	-r	Don't run command if input is empty|
 	-t	Print the command on stderr before execution|
+	-p	Ask user whether to run each command|
 	-E STR,-e[STR]	STR stops input processing|
 	-I STR	Replace STR within PROG ARGS with input line|
 	-n N	Pass no more than N args to PROG|
@@ -3662,19 +3664,17 @@ status 0
 
 ### ps
 
-busybox's usage names -T as well, which ps does not accept: threads are not in
-the records it reads.
-
 ```cu
 (run (list "ps" "--help") "")
 ```
 ---
 ```output
-Usage: ps [-o COL1,COL2=HEADER]|
+Usage: ps [-o COL1,COL2=HEADER] [-T]|
 |
 Show list of processes|
 |
 	-o COL1,COL2=HEADER	Select columns for display|
+	-T			Show threads|
 stderr:
 status 0
 ```
@@ -3688,11 +3688,12 @@ ps under another name, as busybox's is.
 ```
 ---
 ```output
-Usage: minips [-o COL1,COL2=HEADER]|
+Usage: minips [-o COL1,COL2=HEADER] [-T]|
 |
 Show list of processes|
 |
 	-o COL1,COL2=HEADER	Select columns for display|
+	-T			Show threads|
 stderr:
 status 0
 ```

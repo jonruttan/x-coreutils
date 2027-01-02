@@ -12,8 +12,9 @@
 
 (import coreutils/cli cu-missing-operand cu-opts)
 (import coreutils/prims append byte-at byte-len cu-lines cu-member-s?
-  cu-stdin-to-command! cu-words-line file-err-sym file-err-text file-exists?
-  file-write filter map proc-run reverse set-first! string-append string=?
+  cu-stdin-to-command! cu-words-line file-close file-err-sym file-err-text
+  file-exists? file-open-or-err file-open-read file-read-fd file-write filter
+  map proc-run reverse set-first! string-append string=?
   substring sys-environ sys-exec sys-exec-or-err sys-exit sys-fork sys-getenv
   sys-setenv sys-unsetenv sys-wait sys-wait-status)
 (import coreutils/text cu-delim-fields-said cu-num-prefix cu-print-fields
@@ -219,9 +220,25 @@
 ; read as bytes (lib/coreutils/prims.x), since the one string the applet protocol hands
 ; over would stop at the first NUL.
 ;
-; -p is the one flag still not declared: it prompts before each command, and
-; a prompt wants a tty, which the protocol has no way to offer.  An option
-; the guard accepts and the applet does not read is how option bugs get in.
+; -p asks on /dev/tty before each command, whatever standard input is, the
+; command and the question on standard error; the command runs when the answer's
+; first letter is y or Y.  With no terminal to ask, the run ends there, 1.
+
+; whether the next line typed at the terminal says yes, as busybox's
+; bb_ask_y_confirmation reads one: its first character past blanks is y or Y
+(def %cu-xargs-yes?
+  (fn (_)
+    (def tty (file-open-or-err file-open-read "/dev/tty"))
+    (when (Err err? tty)
+      (Err raise (lit xargs)
+        (string-append "can't open '/dev/tty': " (file-err-text tty)) ()))
+    (file-write 2 " ?...")
+    (let go ((first-byte 0))
+      (let ((b (let ((s (file-read-fd tty 1))) (if (= (byte-len s) 0) 10 (byte-at s 0)))))
+        (match
+          ((= b 10) (do (file-close tty) (= (| first-byte 32) #\y)))
+          ((if (= first-byte 0) (not (if (= b 32) #t (= b 9))) #f) (go b))
+          (#t (go first-byte)))))))
 
 ; Items up to the logical EOF marker (-E), which ends the input early.
 (def %cu-xargs-until
@@ -311,16 +328,12 @@
 ; -I: one item per command, substituted INTO the arguments rather than
 ; appended after them, so nothing is added at the end.
 (def %cu-xargs-each
-  (fn (self cmd repl ws trace? start! st)
+  (fn (self cmd repl ws start! st)
     (if (null? ws) st
       (let ((argv (map (fn (_ a) (%cu-xargs-subst a repl (first ws))) cmd)))
-        (do
-          (if trace?
-            (file-write 2 (string-append (Str8 join " " argv) "\n"))
-            ())
-          (let ((st2 (start! argv)))
-            (self cmd repl (rest ws) trace? start!
-              (if (> st2 st) st2 st))))))))
+        (let ((st2 (start! argv)))
+          (self cmd repl (rest ws) start!
+            (if (> st2 st) st2 st)))))))
 
 (def cu-xargs
   (fn (_ argv stdin-thunk)
@@ -339,6 +352,7 @@
     (def repl (Opts value o "-I"))
     (def eof (Opts value o "-E"))
     (def trace? (Opts on? o "-t"))
+    (def ask? (Opts on? o "-p"))
     ; -P 0 is "run lots of them": 100, busybox's number (findutils/xargs.c)
     (def par
       (let ((v (Opts value o "-P")))
@@ -349,7 +363,13 @@
     (def pool (list (list 0) (list 0)))
     (def start!
       (fn (_ argv)
-        (if (= par 1) (proc-run argv) (%cu-xargs-start! pool par argv))))
+        ; -t and -p both show the command, on standard error
+        (when (if ask? #t trace?)
+          (file-write 2 (string-append (Str8 join " " argv) (if ask? "" "\n"))))
+        (match
+          ((if ask? (not (%cu-xargs-yes?)) #f) 0)
+          ((= par 1) (proc-run argv))
+          (#t (%cu-xargs-start! pool par argv)))))
     (def src (let ((a (Opts value o "-a"))) (if (null? a) () (list a))))
     ; -0 splits on the NUL and nothing else: a space or a newline inside an
     ; item is part of it, which is the whole reason for the flag.
@@ -368,31 +388,27 @@
         (#t (let ((text (if (null? src) (stdin-thunk) input)))
               (cu-words-line (Str8 join " " (cu-lines text)))))))
     (def words (if (null? eof) words0 (%cu-xargs-until words0 eof)))
-    (def run!
-      (fn (_ ws)
-        (do
-          ; -t traces to STDERR, so a traced run's stdout stays the
-          ; command's own output and nothing else.
-          (if trace?
-            (file-write 2
-              (string-append (Str8 join " " (append cmd ws)) "\n"))
-            ())
-          (start! (append cmd ws)))))
-    ; the run answers the worst status waited for so far; under -P the
-    ; commands still live are waited for here
-    (%cu-xargs-drain pool
-      (match
-        (failed? 1)
-        ((null? words) (if (Opts on? o "-r") 0 (run! ())))
-        ((not (null? repl)) (%cu-xargs-each cmd repl words trace? start! 0))
-        ((if (Opts on? o "-x")
-                (if (> maxs 0)
-                  (> (+ (byte-len (Str8 join " " cmd))
-                        (+ 1 (byte-len (first words)))) maxs)
+    (def run! (fn (_ ws) (start! (append cmd ws))))
+    ; the worst status waited for so far; no terminal for -p is said, and
+    ; nothing more is run
+    (def st
+      (guard (e (if (eq? (Err label e) (lit xargs))
+                  (do (file-write 2 (%str-concat (list "xargs: " (e msg) "\n"))) 1)
+                  (error e)))
+        (match
+          (failed? 1)
+          ((null? words) (if (Opts on? o "-r") 0 (run! ())))
+          ((not (null? repl)) (%cu-xargs-each cmd repl words start! 0))
+          ((if (Opts on? o "-x")
+                  (if (> maxs 0)
+                    (> (+ (byte-len (Str8 join " " cmd))
+                          (+ 1 (byte-len (first words)))) maxs)
+                    #f)
                   #f)
-                #f)
-          (do (file-write 2 "xargs: argument line too long\n") 1))
-        (#t (%cu-xargs-loop cmd words n maxs run! 0))))))
+            (do (file-write 2 "xargs: argument line too long\n") 1))
+          (#t (%cu-xargs-loop cmd words n maxs run! 0)))))
+    ; under -P the commands still live are waited for here
+    (%cu-xargs-drain pool st)))
 
 ; test, [ and [[ moved to lib/coreutils/test.x, which parses the whole grammar.
 

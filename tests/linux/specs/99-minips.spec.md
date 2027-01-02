@@ -5,7 +5,8 @@ against busybox's own.  The table is the whole container's, and other
 files' processes come and go in it, so the runs here are made in a PID
 namespace of their own, over a /proc mounted afresh: its first process, a
 child of this file's, starts two sleeps, one niced, and leaves a third
-child a zombie, then runs the bundle's minips and busybox's on the same
+child a zombie and a fourth holding three threads, then runs the bundle's
+minips and busybox's on the same
 words.  The rows compared are those processes' -- busybox's own shell and
 itself are not in the bundle's table -- with the header, the output's
 other lines and the statuses.  The first process's state and times move
@@ -27,7 +28,8 @@ while busybox reading it sees qemu's too.
       (list (list "minips" "-o" "pid,ppid,pgid,sid,user,group,ruser,rgroup,nice,tty,comm")
             (list "minips")
             (list "minips" "-o" "pid,stat,vsz,rss,time,comm=CMD,args=")
-            (list "minips" "-o" "pid,bogus")))
+            (list "minips" "-o" "pid,bogus")
+            (list "minips" "-T" "-o" "pid,ppid,user,stat,comm,args")))
     (def lx-x1 (fn (_ k argv)
       (do (sys-dup2 1 9) (sys-dup2 2 8)
           (def lx-o (file-open-write (lx-f (string-append "xo" k)))) (def lx-e (file-open-write (lx-f (string-append "xe" k))))
@@ -48,13 +50,20 @@ while busybox reading it sees qemu's too.
           (when (= lx-b 0) (sys-exec "/bin/nice" (list "-n" "7" "/bin/sleep" "998")))
           (def lx-z (sys-fork))
           (when (= lx-z 0) (sys-exit 0))
+          ; a child of three threads, each in pause
+          (def lx-t (sys-fork))
+          (when (= lx-t 0)
+            (def lx-id (str-make-raw 16))
+            (def lx-thread (fn (_) (cu-ptr-call (cu-libc-sym "pthread_create") (cu-str->ptr lx-id) 0 (cu-libc-sym "pause") 0)))
+            (lx-thread) (lx-thread)
+            (cu-ptr-call (cu-libc-sym "pause")))
           (lx-sh "sleep 0.5")
-          (lx-sh (%str-concat (list "echo " (Str8 join " " (map cu-int->str (list 1 lx-a lx-b lx-z))) " > " (lx-f "pids"))))
+          (lx-sh (%str-concat (list "echo " (Str8 join " " (map cu-int->str (list 1 lx-a lx-b lx-z))) " $(ls /proc/" (cu-int->str lx-t) "/task) > " (lx-f "pids"))))
           (def lx-k (fn (self i rs)
             (unless (null? rs)
               (do (lx-x1 (cu-int->str i) (first rs)) (lx-bb1 (cu-int->str i) (first rs)) (self (+ i 1) (rest rs))))))
           (lx-k 0 lx-runs)
-          (sys-kill lx-a 9) (sys-kill lx-b 9))))
+          (sys-kill lx-a 9) (sys-kill lx-b 9) (sys-kill lx-t 9))))
     (lx-sh "rm -rf /tmp/lx-mp; mkdir /tmp/lx-mp")
     (def lx-kid (sys-fork))
     (when (= lx-kid 0)
@@ -91,18 +100,19 @@ while busybox reading it sees qemu's too.
 ---
 ```output
 made
-4
+7
 ```
 
 ## the runs
 
-### the columns that hold still, the default ones, sizes and states, a bad column
+### the columns that hold still, the default ones, sizes and states, a bad column, threads
 
 ```cu
-(do (lx-case "0") (lx-case "1") (lx-case "2") (lx-case "3"))
+(do (lx-case "0") (lx-case "1") (lx-case "2") (lx-case "3") (lx-case "4"))
 ```
 ---
 ```output
+same
 same
 same
 same

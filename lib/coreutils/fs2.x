@@ -24,7 +24,7 @@
 ; refused, and a second of 60 is taken and rolls into the next minute.
 (module coreutils/fs2)
 
-(import coreutils/cli cu-missing-file-operand cu-opts)
+(import coreutils/cli cu-missing-file-operand cu-opts cu-usage)
 (import coreutils/date cu-date-moment cu-date-of cu-date-today)
 (import coreutils/perm cu-basename-of cu-octal->int cu-realpath-of)
 (import coreutils/prims append byte-at byte-len cu-dirname-of cu-int->str cu-last
@@ -32,7 +32,7 @@
   date-now-unix file-chmod file-chown file-close file-copy file-dir?
   file-exists? file-mkdir file-open-excl file-set-times file-stat-full
   file-utimes file-write file-write-all filter integer->char length
-  list->string map rng-int rng-make string-append string=? substring
+  list->string map proc-run rng-int rng-make string-append string=? substring
   sys-getcwd sys-getenv)
 (import coreutils/sys2 cu-drop-last)
 (import coreutils/text cu-first-unopened cu-num-prefix cu-pad-left cu-pieces-past
@@ -163,8 +163,15 @@
 
 ; install: -d makes directories; otherwise it copies, with -D creating
 ; the destination's parents, -m the mode, -o/-g the ownership, -p the
-; timestamps, and -t naming a directory to install into.  -s would
-; strip a binary and there is no strip to call, so it is not claimed.
+; timestamps, and -t naming a directory to install into.  -s runs PATH's
+; strip over each copy before its mode is set, with busybox's -p, which
+; keeps the dates; Apple's strip has no -p.
+(def %cu-install-strip
+  (fn (_ target)
+    (if (= (proc-run (if os-darwin? (list "strip" target) (list "strip" "-p" target))) 0) 0
+      ; busybox says this of any failure, a strip that ran and refused too
+      (do (file-write 2 "install: strip: No such file or directory\n") 1))))
+
 (def cu-install
   (fn (_ argv stdin-thunk)
     (def o (cu-opts "install" argv))
@@ -174,6 +181,7 @@
     (def owner (Opts value o "-o"))
     (def group (Opts value o "-g"))
     (def into (Opts value o "-t"))
+    (def strip? (Opts on? o "-s"))
     (def finish!
       (fn (_ target src)
         (do (if (null? mode) () (file-chmod target mode))
@@ -182,14 +190,16 @@
                 (if (null? owner) (- 0 1) (cu-num-prefix owner))
                 (if (null? group) (- 0 1) (cu-num-prefix group))))
             (if (Opts on? o "-p") (file-utimes target) ()))))
-    (if (Opts on? o "-d")
-      (let ((go (fn (self ds)
-                  (if (null? ds) 0
-                    (do (cu-mkdir-p! (first ds))
-                        (finish! (first ds) ())
-                        (self (rest ds)))))))
-        (go ops))
-      (let ((dst (if (null? into)
+    (match
+      ((if strip? (Opts on? o "-d") #f) (cu-usage "install"))
+      ((Opts on? o "-d")
+        (let ((go (fn (self ds)
+                    (if (null? ds) 0
+                      (do (cu-mkdir-p! (first ds))
+                          (finish! (first ds) ())
+                          (self (rest ds)))))))
+          (go ops)))
+      (#t (let ((dst (if (null? into)
                    (if (null? ops) () (cu-last ops))
                    into)))
         (def srcs (if (null? into)
@@ -206,9 +216,10 @@
                           (do (if (Opts on? o "-D")
                                 (cu-mkdir-p! (cu-dirname-of target)) ())
                               (file-copy (first ss) target)
+                              (def st2 (if strip? (%cu-install-strip target) 0))
                               (finish! target (first ss))
-                              (self (rest ss) st)))))))
-            (go srcs 0)))))))
+                              (self (rest ss) (cu-max-status st st2))))))))
+            (go srcs 0))))))))
 
 (def cu-base-of
   (fn (_ p)

@@ -94,7 +94,7 @@ the work.  Applet parity is the other axis: see the README.
 | `ifconfig` |  |  |  | - |
 | `ifplugd` | -a -n -s -f -F -i -r -I -t -u -d -m -p -q -l -x -M -A -k | -a -n -s -f -F -i -r -I -t -u -d -m -p -q -l -x -M -A -k |  | 100% |
 | `inetd` | -f -e -q -R | -f -e -q -R |  | 100% |
-| `install` | -c -d -D -s -p -o -g -m -t | -c -d -D -p -o -g -m -t | -s | 88% |
+| `install` | -c -d -D -s -p -o -g -m -t | -c -d -D -s -p -o -g -m -t |  | 100% |
 | `ionice` | -n -c -p -t | -t -n -c -p |  | 100% |
 | `iostat` | -c -d -t -z -k -m | -c -d -t -z -k -m |  | 100% |
 | `ip` |  |  |  | - |
@@ -131,7 +131,7 @@ the work.  Applet parity is the other axis: see the README.
 | `makemime` | -c -e -o -C -N -a | -c -e -o -C -N -a |  | 100% |
 | `md5sum` | -c -s -w | -c -s -w |  | 100% |
 | `mesg` |  |  |  | - |
-| `minips` | -o -T | -Z -a -A -d -e -f -l -o | -T | 50% |
+| `minips` | -o -T | -T -Z -a -A -d -e -f -l -o |  | 100% |
 | `mkdir` | -m -p | -p -m |  | 100% |
 | `mkfifo` | -m | -m |  | 100% |
 | `mknod` | -m | -m |  | 100% |
@@ -168,7 +168,7 @@ the work.  Applet parity is the other axis: see the README.
 | `powertop` |  |  |  | - |
 | `printenv` |  |  |  | - |
 | `printf` |  |  |  | - |
-| `ps` | -o -T | -Z -a -A -d -e -f -l -o | -T | 50% |
+| `ps` | -o -T | -T -Z -a -A -d -e -f -l -o |  | 100% |
 | `pscan` | -c -b -p -P -t -T | -c -b -p -P -t -T |  | 100% |
 | `pstree` | -p | -p |  | 100% |
 | `pwd` | -L -P | -L -P |  | 100% |
@@ -270,7 +270,7 @@ the work.  Applet parity is the other axis: see the README.
 | `who` | -a -H | -a -H |  | 100% |
 | `whoami` |  |  |  | - |
 | `whois` | -i -h -p | -i -h -p |  | 100% |
-| `xargs` | -0 -a -E -I -n -p -r -s -t -x | -0 -r -t -x -a -E -I -n -s | -p | 90% |
+| `xargs` | -0 -a -E -I -n -p -r -s -t -x | -0 -r -t -p -x -a -E -I -n -s -P |  | 100% |
 | `xxd` | -l -s -a -p -i -r -g -c -o | -ps -i -r -a -p -g -c -l -s -o |  | 100% |
 | `xz` | -d -c -f -k -t | -d -c -f -k -v -q -t |  | 100% |
 | `xzcat` |  | -c -f -k -v -q -d -t |  | - |

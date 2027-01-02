@@ -28,8 +28,8 @@
   cu-libc-sym cu-ptr-call cu-sigterm cu-sweep-lines cu-sweep-tick!
   date-now-unix file-err-text file-write filter host-args host-boot-time
   host-cwd host-exe host-files host-load-centi host-memory host-process
-  host-processes host-users length map ps-div re-compile re-search reverse
-  set-first! str-make-raw string-append substring sys-getpid sys-group-name
+  host-processes host-threads host-users length map ps-div re-compile re-search
+  reverse set-first! str-make-raw string-append substring sys-getpid sys-group-name
   sys-isatty sys-kill sys-signals sys-user-name vm-dash-number)
 (import coreutils/signal pg-rt pg-signal-word pg-signum pg-strto)
 (import coreutils/strings cu-range-number)
@@ -148,7 +148,8 @@
 ; busybox's ps (procps/ps.c, built with DESKTOP): every process, the columns
 ; -o names or pid,user,time,args, each as wide as busybox makes it.  The
 ; records are x/sys/host's.  -Z -a -A -d -e -f -l are accepted and change
-; nothing, as busybox's are.  A field the kernel does not report prints `-`,
+; nothing, as busybox's are.  -T shows a row a thread, its args the process's.
+; A field the kernel does not report prints `-`,
 ; POSIX's mark for a field with no meaning here: on Darwin another user's
 ; process has no state, size or CPU time without root.
 
@@ -163,6 +164,20 @@
 
 (def %ps-max-width 2048)
 
+; each process's threads in its place, the process's pid kept under main for
+; its arguments; a process whose threads the kernel will not list stands for
+; itself
+(def %ps-threads
+  (fn (_ procs)
+    (let go ((ps procs) (k 0) (acc ()))
+      (if (null? ps) (reverse acc)
+        (do (when (= (% k 32) 31) (cu-heap-collect))
+            (let ((pid (Assoc get (lit pid) (first ps))))
+              (let ((ts (host-threads pid)))
+                (go (rest ps) (+ k 1)
+                  (List fold (fn (_ acc t) (pair (pair (pair (lit main) pid) t) acc)) acc
+                    (if (null? ts) (list (first ps)) ts))))))))))
+
 ; ps under NAME: busybox's minips (klibc-utils/minips.c) is ps's main under
 ; another name, which its usage and its messages carry
 (def %ps-run
@@ -172,7 +187,10 @@
     (def cols (ps-parse-o (if (null? specs) (list "pid,user,time,args") specs)))
     (if (str? cols)
       (do (file-write 2 (%str-concat (list name ": " cols "\n"))) 1)
-      (do (display (ps-table cols (ps-sorted (host-processes)) (date-now-unix)
+      (do (display (ps-table cols
+                     (let ((procs (ps-sorted (host-processes))))
+                       (if (Opts on? o "-T") (%ps-threads procs) procs))
+                     (date-now-unix)
                      (if (sys-isatty 1)
                        (let ((w (- (first (Term window 0)) 1)))
                          (if (> w %ps-max-width) %ps-max-width w))
@@ -331,7 +349,8 @@
       ((str=? name "ruser") (id (lit ruid) (lit user)))
       ((str=? name "rgroup") (id (lit rgid) (lit group)))
       ((str=? name "comm") (cut (get (lit comm))))
-      ((str=? name "args") (cut (ps-args (args-of (get (lit pid))) (get (lit comm)))))
+      ((str=? name "args")
+        (cut (ps-args (args-of (Assoc get-or (get (lit pid)) (lit main) p)) (get (lit comm)))))
       ((str=? name "pid") (right (get (lit pid))))
       ((str=? name "ppid") (right (get (lit ppid))))
       ((str=? name "pgid") (right (get (lit pgid))))
