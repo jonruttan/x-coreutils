@@ -39,7 +39,7 @@
 (import coreutils/udhcp ud-child? ud-daemonize! ud-die ud-end ud-error ud-info
   ud-logging! ud-process-reset! ud-remove-pidfile ud-status ud-strtou
   ud-write-pidfile)
-(import coreutils/vi vi-bundle-version)
+(import coreutils/vi cu-bundle-version)
 
 ; --- the run's settings and state -------------------------------------------------------
 
@@ -480,7 +480,7 @@
       (do (cu-ptr-call (cu-libc-sym "openlog") name 0 24)
           (ud-logging! name 0 #t #t)))
     (map (fn (_ n) (Sys catch-signal n)) %pd-signals)
-    (ud-info (string-append "started: x-coreutils v" (vi-bundle-version)))
+    (ud-info (string-append "started: x-coreutils v" (cu-bundle-version)))
     (when %pd-monitor
       (set! %pd-exists (>= (%pd-ioctl 35123 (%pd-req) ()) 0)))
     (when %pd-exists (%pd-up-new))

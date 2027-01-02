@@ -25,6 +25,10 @@ TAG="x-coreutils-linux:$REF-$(cksum < "$BUNDLE/tests/linux/Containerfile" | cut 
 	"$ENGINE" build -f "$BUNDLE/tests/linux/Containerfile" --build-arg X_LANG_REF="$REF" \
 		-t "$TAG" "$BUNDLE/tests/linux"
 
+# the bundles bundle.xon requires, in X_BUNDLE_DIR or beside this one
+BUNDLES="$(cd "${X_BUNDLE_DIR:-$BUNDLE/..}" && pwd)"
+
 exec "$ENGINE" run --rm --privileged -v "$BUNDLE:/x-coreutils" \
+	-v "$BUNDLES:/bundles:ro" -e X_BUNDLE_DIR=/bundles \
 	-e SPEC_PATH=/x-coreutils/tests/linux/specs "$TAG" \
 	sh tests/spec-runner.sh ${SPEC:+tests/linux/specs/$SPEC}

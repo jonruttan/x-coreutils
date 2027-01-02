@@ -307,7 +307,9 @@ formats the rows again only when what they show can have changed.
 [docs/vi-card.md](docs/vi-card.md) is its card: the keys and colon
 commands in tables, and rows that type keys at vi and show the file they
 leave, which `make vi-card` runs.
-Self-contained: no `(requires-lang ...)`.
+It is [x-lib-editor-vi](https://github.com/jonruttan/x-lib-editor-vi), which
+`bundle.xon` requires with [x-lib-editor](https://github.com/jonruttan/x-lib-editor),
+the library under it; the other applets are this bundle's own.
 
 ## Known limits
 
@@ -372,7 +374,7 @@ Self-contained: no `(requires-lang ...)`.
     answer them at once, so the two differ only while a long command
     runs.
 
-Paired with x-lang v0.73.0 (`bundle.xon` is the checkable row).
+Paired with x-lang v0.74.0 (`bundle.xon` is the checkable row).
 
 ## Try it
 
@@ -470,7 +472,7 @@ The applets tested there so far:
 
 ## Layout
 
-    bundle.xon                   what this bundle IS (self-contained)
+    bundle.xon                   what this bundle IS, and the two libraries vi needs
     lib/                         the import root: lib/coreutils/ holds every module
     lib/coreutils/applets.x      Applets, the class whose statics are the applets, each imported from its module
     lib/coreutils/ar.x           ar: an ar archive listed, its members made or written out, or written again with FILEs added
@@ -620,13 +622,7 @@ The applets tested there so far:
     lib/coreutils/unshare.x      unshare: PROG run in new namespaces, bound to files, as root in a user namespace
     lib/coreutils/unzip.x        unzip: ZIP archives listed, tested and extracted, deflate through Zlib's streams
     lib/coreutils/vconfig.x      vconfig: 802.1Q VLAN interfaces made, removed and set through SIOCSIFVLAN
-    lib/coreutils/vi-edit.x      vi's operators over those motions, registers, marks
-    lib/coreutils/vi-ex.x        vi's search and : commands, over busybox's addresses
-    lib/coreutils/vi-move.x      vi's motions: words, characters, lines, brackets, scrolling
-    lib/coreutils/vi-set.x       vi's options: :set, and what ai et fl ic sm ts do
-    lib/coreutils/vi-syntax.x    vi's syntax and theme, x's own: rows in a theme's colours
-    lib/coreutils/vi-undo.x      vi's u and .: the undo stack and the keys . replays
-    lib/coreutils/vi.x           vi: busybox's editor -- its buffer, screen, keys, files
+    lib/coreutils/vi.x           vi: the editor-vi library's, its :version this bundle's
     lib/coreutils/vmstat.x       vmstat, and the compact numbers and %.2f the counter applets share
     lib/coreutils/volumeid.x     what a volume holds: its type, label and UUID, by a probe for each filesystem busybox knows
     lib/coreutils/walk.x         the directory walk the recursive applets share
@@ -635,6 +631,7 @@ The applets tested there so far:
     lib/coreutils/xatonum.x      xatoull_sfx with kmg_i_suffixes and xatou: a count as libbb reads it, kept as a u64's bits
     lib/coreutils/zcip.x         zcip: a ZeroConf link-local address probed and announced over ARP, then defended
     tests/                       markdown specs + the platform's runner, vendored nowhere
+    tests/bundles.sh             clones the bundles bundle.xon requires, for CI
     tests/root.x                 every module's exports bound in the root, where the specs read them
 
 <p align="center"><img src="docs/bitwise-mark.svg" alt="Bitwise" width="96"></p>

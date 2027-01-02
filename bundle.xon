@@ -8,7 +8,6 @@
 ; (the numeric tower, JIT-compiled tokenizer analysers) is the
 ; difference between a 12-second `ls` and a 3-second one; a tool that
 ; runs per file in a build cannot afford it (measured 2026-09-02).
-; Self-contained like x-make: this bundle chains no dependencies.
 ; One bundle, many applets -- organized like busybox:
 ; `x -l coreutils -- sort -u file`.
 (dialect he)
@@ -43,7 +42,7 @@
 ; thousands (x-lang#912), which ps (lib/coreutils/procps.x) reads for every process.
 ;
 ; v0.25.0: Lexer until rules that take their close or run to the end of the
-; text (x-lang#920), which read vi's ex addresses (lib/coreutils/vi-ex.x): a /pattern/
+; text (x-lang#920), which read vi's ex addresses (now x-lib-editor-vi's): a /pattern/
 ; whose closing / may be missing is one token.  Zlib's streams, deflate and
 ; inflate a buffer at a time (x-lang#921), on an engine whose ptr call passes
 ; eight arguments (x-engine-c#86), which gzip, gunzip, zcat and tar's z
@@ -95,7 +94,7 @@
 ;
 ; v0.43.0: Syntax for-file reads a modeline or a #! line in the text it is
 ; given, and a lang bundle's bundle.xon grammars are x/tool/syntax's catalogue
-; (x-lang#1129), which vi's syntax option draws with (lib/coreutils/vi-syntax.x).
+; (x-lang#1129), which vi's syntax option draws with (now x-lib-editor-vi's).
 ;
 ; v0.44.0: x/core/doors provides the engine's doors under one set of names
 ; (x-lang#1138); lib/coreutils/prims.x and the applets import them instead of binding
@@ -119,6 +118,10 @@
 ; (lib/coreutils/gzip.x); v0.71.0 compiles its block loop (x-lang#1613).
 ;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
-(requires-release "v0.73.0")
+(requires-release "v0.74.0")
+
+; vi is the editor-vi library's, which is written on editor.
+(requires-bundle "editor" "v0.4.0" "jonruttan/x-lib-editor")
+(requires-bundle "editor-vi" "v0.2.0" "jonruttan/x-lib-editor-vi")
 
 (entry run)

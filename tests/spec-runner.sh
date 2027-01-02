@@ -50,10 +50,14 @@ SPEC_PATH="${SPEC_PATH:-$BUNDLE/tests/specs}"
 # is suspected of.
 if [ "${IMG:-1}" != 0 ]; then
 	_builder="$X_ROOT/tools/dev/image-build.sh"
+	# the image holds the required bundles' modules with this one's: each root
+	# the harness arms is part of its key
+	_roots=$(sed -n 's/^(import-path! "\(.*\)")$/\1/p' "$LANG_LIB")
 	if [ -f "$_builder" ]; then
 		_st=0
+		# shellcheck disable=SC2086
 		X_BIN="$X_BIN" X_SH="$(command -v "$X")" sh "$_builder" \
-			"$LANG_LIB" "$BUNDLE/tests/lib/.images" "$BUNDLE/lib/coreutils" || _st=$?
+			"$LANG_LIB" "$BUNDLE/tests/lib/.images" $_roots || _st=$?
 		if [ "$_st" = 0 ]; then
 			X_IMG_DIR="$BUNDLE/tests/lib/.images"
 			export X_IMG_DIR

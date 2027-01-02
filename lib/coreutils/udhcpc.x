@@ -50,7 +50,7 @@
   ud-static-routes ud-status ud-str-bytes ud-str2optset ud-string
   ud-string-host ud-strtou ud-taken ud-text ud-type-length ud-u16 ud-u32 ud-u8
   ud-verbose ud-write-pidfile ud-xid ud-yiaddr ud-zeros)
-(import coreutils/vi vi-bundle-version)
+(import coreutils/vi cu-bundle-version)
 
 ; --- the run's settings and state -------------------------------------------------------
 
@@ -442,7 +442,7 @@
     (unless (Opts on? o "-o")
       (map (fn (_ f) (unless (= (& (first f) ud-req) 0) (%uc-ask! (first (rest f))))) ud-optflags))
     (map (fn (_ x) (set! %uc-options (rest (ud-str2optset x %uc-options ud-optflags #f)))) (Opts values o "-x"))
-    (let ((v (Opts value o "-V" (string-append "udhcp " (vi-bundle-version)))))
+    (let ((v (Opts value o "-V" (string-append "udhcp " (cu-bundle-version)))))
       (unless (= (byte-len v) 0)
         (let ((b (ud-str-bytes (if (> (byte-len v) 254) (substring v 0 254) v))))
           (set! %uc-options (ud-insert %uc-options (pair 60 (pair (length b) b)))))))
@@ -481,7 +481,7 @@
       (do (when %uc-syslog (do (cu-ptr-call (cu-libc-sym "openlog") "udhcpc" 1 24)
                                (ud-logging! "udhcpc" (ud-verbose) #t #t)))
           (ud-write-pidfile %uc-pidfile)
-          (ud-info (string-append "started, v" (vi-bundle-version)))
+          (ud-info (string-append "started, v" (cu-bundle-version)))
           (cu-ptr-call (cu-libc-sym "srand") (& (pn-now) 0xFFFFFFFF))
           (set! %uc-state %uc-init)
           (set! %uc-sock -1)
