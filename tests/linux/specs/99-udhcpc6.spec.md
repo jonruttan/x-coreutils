@@ -295,6 +295,9 @@ same
 
 A REPLY to the SOLICIT is a lease at once, the script's event a renew;
 the NAK's status code is printed from the third byte of its message.
+busybox counts its wait by whole seconds of the clock, so with -T 1 a
+second turning between the first answer's two packets sends the SOLICIT
+again; -T 3 leaves room for it.
 
 ```cu
 (def l6-ok (fn (_ addr) (fn (_ req) (list l6-sid (l6-na req addr 50)))))
@@ -303,7 +306,7 @@ the NAK's status code is printed from the third byte of its message.
           (list (append (list 2 0 0 0) l6-sid) (first ((l6-answer 2 (l6-ok "2001:db8::30")) req))))
         (l6-answer 7 (fn (_ req) (list l6-sid (l6-o 13 (append (list 0 2) (l6-s "NoAddrsAvail"))))))
         (l6-answer 7 (l6-ok "2001:db8::31")))
-  (list "-f" "-q" "-v" "-t" "3")
+  (list "-f" "-q" "-v" "-t" "3" "-T" "3")
   ())
 ```
 ---
