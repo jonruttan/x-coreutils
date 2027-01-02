@@ -374,7 +374,7 @@ the library under it; the other applets are this bundle's own.
     answer them at once, so the two differ only while a long command
     runs.
 
-Paired with x-lang v0.74.0 (`bundle.xon` is the checkable row).
+Paired with x-lang v0.75.0 (`bundle.xon` is the checkable row).
 
 ## Try it
 

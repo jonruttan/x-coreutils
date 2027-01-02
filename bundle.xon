@@ -118,7 +118,7 @@
 ; (lib/coreutils/gzip.x); v0.71.0 compiles its block loop (x-lang#1613).
 ;
 ; v0.28.0 is the release the suite and its sweep bounds are measured on.
-(requires-release "v0.74.0")
+(requires-release "v0.75.0")
 
 ; vi is the editor-vi library's, which is written on editor.
 (requires-bundle "editor" "v0.4.0" "jonruttan/x-lib-editor")
