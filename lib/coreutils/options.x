@@ -60,15 +60,16 @@
 (def %cu-hidden-args
   (fn (_ opts) (map (fn (_ o) (Opts hidden (Opts arg o "" ""))) opts)))
 
-; ps's row, under NAME.  busybox's usage names -T too; threads are not in the
-; records ps reads, so -T is not accepted and not shown
+; ps's row, under NAME
 (def %cu-ps-row
   (fn (_ name)
     (list
-      (Opts declare name "[-o COL1,COL2=HEADER]"
+      (Opts declare name "[-o COL1,COL2=HEADER] [-T]"
         "Show list of processes"
         (list
           (Opts arg "-o" "COL1,COL2=HEADER" "Select columns for display")
+          (Opts text "\t-T\t\t\tShow threads")
+          (Opts hidden (Opts flag "-T" ""))
           (Opts hidden (Opts flag "-Z" ""))
           (Opts hidden (Opts flag "-a" ""))
           (Opts hidden (Opts flag "-A" ""))
@@ -1114,6 +1115,7 @@
             (Opts flag "-c" "Just copy (default)")
             (Opts flag "-d" "Create directories")
             (Opts flag "-D" "Create leading target directories")
+            (Opts flag "-s" "Strip symbol table")
             (Opts flag "-p" "Preserve date")
             (Opts arg "-o" "USER" "Set ownership")
             (Opts arg "-g" "GRP" "Set group ownership")
@@ -1782,6 +1784,7 @@
             (Opts arg "-a" "FILE" "Read from FILE instead of stdin")
             (Opts flag "-r" "Don't run command if input is empty")
             (Opts flag "-t" "Print the command on stderr before execution")
+            (Opts flag "-p" "Ask user whether to run each command")
             (Opts arg "-E" "STR,-e[STR]" "STR stops input processing")
             (Opts arg "-I" "STR" "Replace STR within PROG ARGS with input line")
             (Opts arg "-n" "N" "Pass no more than N args to PROG")

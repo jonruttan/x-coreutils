@@ -5195,6 +5195,7 @@ Copy files and set attributes
 	-c	Just copy (default)
 	-d	Create directories
 	-D	Create leading target directories
+	-s	Strip symbol table
 	-p	Preserve date
 	-o USER	Set ownership
 	-g GRP	Set group ownership
@@ -5219,6 +5220,7 @@ Copy files and set attributes
 	-c	Just copy (default)
 	-d	Create directories
 	-D	Create leading target directories
+	-s	Strip symbol table
 	-p	Preserve date
 	-o USER	Set ownership
 	-g GRP	Set group ownership
@@ -5243,6 +5245,7 @@ Copy files and set attributes
 	-c	Just copy (default)
 	-d	Create directories
 	-D	Create leading target directories
+	-s	Strip symbol table
 	-p	Preserve date
 	-o USER	Set ownership
 	-g GRP	Set group ownership
@@ -7491,6 +7494,7 @@ Run PROG on every item given by stdin
 	-a FILE	Read from FILE instead of stdin
 	-r	Don't run command if input is empty
 	-t	Print the command on stderr before execution
+	-p	Ask user whether to run each command
 	-E STR,-e[STR]	STR stops input processing
 	-I STR	Replace STR within PROG ARGS with input line
 	-n N	Pass no more than N args to PROG
@@ -7517,6 +7521,7 @@ Run PROG on every item given by stdin
 	-a FILE	Read from FILE instead of stdin
 	-r	Don't run command if input is empty
 	-t	Print the command on stderr before execution
+	-p	Ask user whether to run each command
 	-E STR,-e[STR]	STR stops input processing
 	-I STR	Replace STR within PROG ARGS with input line
 	-n N	Pass no more than N args to PROG
@@ -7543,6 +7548,7 @@ Run PROG on every item given by stdin
 	-a FILE	Read from FILE instead of stdin
 	-r	Don't run command if input is empty
 	-t	Print the command on stderr before execution
+	-p	Ask user whether to run each command
 	-E STR,-e[STR]	STR stops input processing
 	-I STR	Replace STR within PROG ARGS with input line
 	-n N	Pass no more than N args to PROG
@@ -8510,11 +8516,12 @@ status 1
 ```output
 stderr:
 ps: unrecognized option: ~
-Usage: ps [-o COL1,COL2=HEADER]
+Usage: ps [-o COL1,COL2=HEADER] [-T]
 
 Show list of processes
 
 	-o COL1,COL2=HEADER	Select columns for display
+	-T			Show threads
 status 1
 ```
 
@@ -8527,11 +8534,12 @@ status 1
 ```output
 stderr:
 ps: unrecognized option: nope
-Usage: ps [-o COL1,COL2=HEADER]
+Usage: ps [-o COL1,COL2=HEADER] [-T]
 
 Show list of processes
 
 	-o COL1,COL2=HEADER	Select columns for display
+	-T			Show threads
 status 1
 ```
 
@@ -8544,11 +8552,12 @@ status 1
 ```output
 stderr:
 ps: option requires an argument: o
-Usage: ps [-o COL1,COL2=HEADER]
+Usage: ps [-o COL1,COL2=HEADER] [-T]
 
 Show list of processes
 
 	-o COL1,COL2=HEADER	Select columns for display
+	-T			Show threads
 status 1
 ```
 
@@ -8561,11 +8570,12 @@ status 1
 ```output
 stderr:
 minips: unrecognized option: ~
-Usage: minips [-o COL1,COL2=HEADER]
+Usage: minips [-o COL1,COL2=HEADER] [-T]
 
 Show list of processes
 
 	-o COL1,COL2=HEADER	Select columns for display
+	-T			Show threads
 status 1
 ```
 
@@ -8578,11 +8588,12 @@ status 1
 ```output
 stderr:
 minips: unrecognized option: nope
-Usage: minips [-o COL1,COL2=HEADER]
+Usage: minips [-o COL1,COL2=HEADER] [-T]
 
 Show list of processes
 
 	-o COL1,COL2=HEADER	Select columns for display
+	-T			Show threads
 status 1
 ```
 
@@ -8595,11 +8606,12 @@ status 1
 ```output
 stderr:
 minips: option requires an argument: o
-Usage: minips [-o COL1,COL2=HEADER]
+Usage: minips [-o COL1,COL2=HEADER] [-T]
 
 Show list of processes
 
 	-o COL1,COL2=HEADER	Select columns for display
+	-T			Show threads
 status 1
 ```
 
